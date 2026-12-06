@@ -51,3 +51,49 @@ class ExtractorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WebExtractorTests(unittest.TestCase):
+    def test_html_css_typescript_sample(self):
+        files, source, warnings = read_local_repository(ROOT / "examples" / "sample_web")
+        analysis = analyze_files(files, source)
+        self.assertFalse(warnings)
+        self.assertEqual(analysis.languages["HTML"], 1)
+        self.assertEqual(analysis.languages["CSS"], 1)
+        self.assertEqual(analysis.languages["TypeScript"], 2)
+        self.assertIn("Express", analysis.frameworks)
+        self.assertIn(("GET", "/api/orders/{id}"), {(item.method, item.path) for item in analysis.endpoints})
+        self.assertIn(("POST", "/api/orders"), {(item.method, item.path) for item in analysis.endpoints})
+        self.assertTrue(any(item["name"] == "OrderInput" for item in analysis.schemas))
+        self.assertTrue(any(item["name"] == "orderSchema" for item in analysis.schemas))
+        self.assertEqual(analysis.web["pages"][0]["title"], "Pedidos Web")
+        self.assertEqual(analysis.web["pages"][0]["forms"][0]["method"], "POST")
+        self.assertTrue(any(item["name"] == "--brand" for item in analysis.web["styles"][0]["variables"]))
+        self.assertTrue(any("max-width" in item["query"] for item in analysis.web["styles"][0]["media_queries"]))
+        self.assertTrue(any(item["url"] == "/api/orders" for item in analysis.web["api_calls"]))
+        self.assertTrue(any(item["key"] == "access_token" for item in analysis.web["storage"]))
+        markdown = generate_markdown(analysis)
+        self.assertIn("## Interface web (HTML, CSS, JavaScript e TypeScript)", markdown)
+        self.assertIn("Pedidos Web", markdown)
+        self.assertIn("--brand", markdown)
+        openapi = generate_openapi(analysis)
+        self.assertIn("/api/orders", openapi["paths"])
+
+    def test_react_and_nestjs_patterns(self):
+        analysis = analyze_files(
+            [
+                SourceFile(
+                    "src/App.tsx",
+                    "import React from 'react';\nexport function Dashboard(){ return <main>Oi</main>; }\n",
+                ),
+                SourceFile(
+                    "src/users.controller.ts",
+                    "import { Controller, Get } from '@nestjs/common';\n@Controller('users')\nexport class UsersController { @Get(':id') findOne() { return {}; } }\n",
+                ),
+            ],
+            {"repository": "web"},
+        )
+        self.assertTrue(any(item["name"] == "Dashboard" for item in analysis.web["components"]))
+        self.assertIn(("GET", "/users/{id}"), {(item.method, item.path) for item in analysis.endpoints})
+        self.assertIn("React", analysis.frameworks)
+        self.assertIn("NestJS", analysis.frameworks)

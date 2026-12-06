@@ -11,7 +11,7 @@ from app.service import analyze_local, analyze_repository
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Gera documentação de uma API Python")
+    parser = argparse.ArgumentParser(description="Gera documentação de projetos Python, HTML, CSS, JavaScript e TypeScript")
     parser.add_argument("source", help="URL/owner-repo do GitHub ou caminho local com --local")
     parser.add_argument("--local", action="store_true", help="Trata a origem como diretório local")
     parser.add_argument("--output", default="documentacao-gerada", help="Diretório de saída")
@@ -43,6 +43,8 @@ def main() -> int:
         f"Documentação gerada em {output}: "
         f"{len(summary['endpoints'])} endpoints, "
         f"{len(summary['schemas'])} schemas, "
+        f"{len(summary.get('web', {}).get('pages', []))} página(s), "
+        f"{len(summary.get('web', {}).get('components', []))} componente(s), "
         f"{len(summary['layers'])} camadas."
     )
     return 0

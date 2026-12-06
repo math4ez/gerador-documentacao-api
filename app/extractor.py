@@ -1,9 +1,8 @@
-"""Extração determinística de evidências de APIs Python.
+"""Extração determinística de evidências de projetos Python e web.
 
-O extrator não executa o código analisado. Ele lê a árvore sintática (AST) e
-registra apenas fatos observáveis: rotas, schemas, modelos, autenticação,
-integrações, variáveis de ambiente e erros. Cada item carrega arquivo e linha
-para que a documentação possa ser conferida.
+O extrator não executa o código analisado. Python é lido com AST; HTML, CSS,
+JavaScript e TypeScript usam parsers e regras auditáveis. Cada fato importante
+carrega arquivo e linha para que a documentação possa ser conferida.
 """
 
 from __future__ import annotations
@@ -16,15 +15,22 @@ from pathlib import PurePosixPath
 from typing import Any, Iterable
 from urllib.parse import urlparse
 
+from .web_extractor import FRAMEWORK_PACKAGES, extract_web_file, is_web_relevant, language_for_path
+
 
 HTTP_METHODS = {"get", "post", "put", "patch", "delete", "head", "options"}
 SKIP_PARTS = {
     ".git", ".venv", "venv", "__pycache__", "node_modules", "dist", "build",
-    "site-packages", ".tox", ".mypy_cache", ".pytest_cache",
+    "site-packages", ".tox", ".mypy_cache", ".pytest_cache", ".next", ".nuxt",
+    ".angular", "coverage", "out",
 }
 CONFIG_NAMES = {
     "requirements.txt", "pyproject.toml", "Pipfile", "Dockerfile",
     "docker-compose.yml", "docker-compose.yaml", ".env.example", "README.md",
+    "package.json", "tsconfig.json", "jsconfig.json", "vite.config.js",
+    "vite.config.ts", "next.config.js", "next.config.mjs", "next.config.ts",
+    "angular.json", "svelte.config.js", "nuxt.config.ts",
+    "tailwind.config.js", "tailwind.config.ts",
 }
 SECRET_NAME = re.compile(
     r"(api[_-]?key|secret|password|passwd|token|private[_-]?key)", re.I
@@ -79,6 +85,8 @@ class Analysis:
     layers: list[dict[str, Any]]
     warnings: list[str]
     confidence: dict[str, Any]
+    languages: dict[str, int] = field(default_factory=dict)
+    web: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -141,7 +149,14 @@ def _is_relevant(path: str) -> bool:
     if parts & SKIP_PARTS:
         return False
     name = PurePosixPath(path).name
-    return path.endswith(".py") or name in CONFIG_NAMES or name.startswith("requirements")
+    if name.endswith((".min.js", ".min.css", ".map")):
+        return False
+    return (
+        path.endswith(".py")
+        or is_web_relevant(path)
+        or name in CONFIG_NAMES
+        or name.startswith("requirements")
+    )
 
 
 def _dependencies(files: Iterable[SourceFile]) -> list[str]:
@@ -168,22 +183,24 @@ def _layer_for(path: str, imports: set[str], text: str) -> list[str]:
     pure = PurePosixPath(path)
     parts = {part.lower() for part in pure.parts}
     stem = pure.stem.lower()
+    suffix = pure.suffix.lower()
     names = parts | {stem}
-    layers: list[str] = []
+    lower_text = text.lower()
+    import_roots = {item.split("/")[0].lower() for item in imports}
+    if pure.name == "README.md":
+        return ["Configuração"]
     checks = [
-        ("API e rotas", bool(names & {"main", "routes", "router", "routers", "api", "views", "controllers"}) or bool(imports & {"fastapi", "flask"})),
-        ("Serviços e regras de negócio", bool(names & {"service", "services", "usecase", "usecases", "domain", "business"})),
-        ("Persistência e banco de dados", bool(names & {"database", "repository", "repositories", "models", "storage", "db"}) or bool(imports & {"sqlalchemy", "sqlite3", "psycopg", "pymongo", "redis"})),
-        ("Autenticação e autorização", bool(names & {"auth", "security", "permission", "permissions"}) or bool(imports & {"jwt", "passlib", "bcrypt"})),
-        ("Integrações externas", bool(names & {"client", "clients", "integration", "integrations", "external", "gateway"}) or bool(imports & {"requests", "httpx", "aiohttp"})),
-        ("Modelos e schemas", bool(names & {"schema", "schemas", "dto", "dtos", "models"}) or "BaseModel" in text),
-        ("Interface do usuário", bool(names & {"streamlit_app", "ui", "frontend", "templates"}) or "streamlit" in imports),
-        ("Testes", "tests" in parts or stem.startswith("test_")),
+        ("API e rotas", bool(names & {"routes", "router", "routers", "api", "controllers", "controller"}) or bool(imports & {"fastapi", "flask"}) or bool(import_roots & {"express", "fastify", "@nestjs"}) or "@controller" in lower_text or (stem == "main" and suffix == ".py")),
+        ("Serviços e regras de negócio", bool(names & {"service", "services", "usecase", "usecases", "domain", "business", "assistant", "retrieval", "knowledge", "embeddings", "uploads"})),
+        ("Persistência e banco de dados", bool(names & {"database", "repository", "repositories", "models", "model", "entities", "entity", "storage", "db", "prisma"}) or bool(imports & {"sqlalchemy", "sqlite3", "psycopg", "pymongo", "redis"}) or bool(import_roots & {"typeorm", "mongoose", "sequelize", "@prisma", "prisma"})),
+        ("Autenticação e autorização", bool(names & {"auth", "security", "permission", "permissions", "guard", "guards"}) or bool(imports & {"jwt", "passlib", "bcrypt"}) or bool(import_roots & {"passport", "jsonwebtoken", "bcrypt"}) or "@useguards" in lower_text),
+        ("Integrações externas", bool(names & {"client", "clients", "integration", "integrations", "external", "gateway", "microsoft_learn"}) or bool(imports & {"requests", "httpx", "aiohttp"}) or "axios" in import_roots),
+        ("Modelos e schemas", bool(names & {"schema", "schemas", "dto", "dtos", "models", "model", "types", "interfaces"}) or "BaseModel" in text or "z.object" in text or suffix == ".prisma"),
+        ("Interface do usuário", suffix in {".html", ".htm", ".css", ".scss", ".sass", ".less", ".jsx", ".tsx", ".vue"} or bool(names & {"streamlit_app", "ui", "frontend", "templates", "components", "component", "pages", "page", "views", "view"}) or "streamlit" in imports or bool(import_roots & {"react", "vue", "@angular", "@ionic", "svelte"}) or bool(re.search(r"\b(document|window|localStorage|sessionStorage)\b", text))),
+        ("Testes", "tests" in parts or "test" in parts or stem.startswith("test_") or stem.endswith((".spec", ".test"))),
         ("Configuração", pure.name in CONFIG_NAMES or "config" in names),
     ]
-    for label, matched in checks:
-        if matched:
-            layers.append(label)
+    layers = [label for label, matched in checks if matched]
     return layers or ["Utilitários e suporte"]
 
 
@@ -517,10 +534,40 @@ def analyze_files(files: Iterable[SourceFile], source: dict[str, Any]) -> Analys
     layer_files: dict[str, list[str]] = defaultdict(list)
     python_files = 0
     parsed_files = 0
+    languages = Counter(language_for_path(file.path) for file in selected)
+    web: dict[str, list[dict[str, Any]]] = {
+        "pages": [], "styles": [], "components": [], "api_calls": [],
+        "interactions": [], "storage": [],
+    }
+    web_dependencies: set[str] = set()
 
     for file in selected:
         if not file.path.endswith(".py"):
-            for layer in _layer_for(file.path, set(), file.content):
+            web_result = extract_web_file(file)
+            endpoints.extend(web_result["endpoints"])
+            schemas.extend(web_result["schemas"])
+            tables.extend(web_result["tables"])
+            authentication.extend(web_result["authentication"])
+            external.extend(web_result["external_services"])
+            env_vars.extend(web_result["environment_variables"])
+            errors.extend(web_result["errors"])
+            frameworks.update(web_result["frameworks"])
+            database_technologies.update(web_result["database_technologies"])
+            web_dependencies.update(web_result["dependencies"])
+            warnings.extend(web_result["warnings"])
+            for key in web:
+                web[key].extend(web_result[key])
+            for match in CREATE_TABLE.finditer(file.content):
+                tables.append({
+                    "name": match.group(1), "model": "SQL", "columns": [],
+                    "evidence": {
+                        "file": file.path,
+                        "line": file.content[:match.start()].count("\n") + 1,
+                        "detail": "CREATE TABLE",
+                    },
+                })
+                database_technologies.add("SQL")
+            for layer in _layer_for(file.path, web_result["imports"], file.content):
                 layer_files[layer].append(file.path)
             continue
         python_files += 1
@@ -589,8 +636,11 @@ def analyze_files(files: Iterable[SourceFile], source: dict[str, Any]) -> Analys
         for layer in _layer_for(file.path, extractor.imports, file.content):
             layer_files[layer].append(file.path)
 
-    dependencies = _dependencies(selected)
+    dependencies = sorted(set(_dependencies(selected)) | web_dependencies, key=str.lower)
     dependency_lower = {item.lower() for item in dependencies}
+    for package, framework in FRAMEWORK_PACKAGES.items():
+        if package.lower() in dependency_lower:
+            frameworks.add(framework)
     if "fastapi" in dependency_lower:
         frameworks.add("FastAPI")
     if "flask" in dependency_lower:
@@ -602,19 +652,31 @@ def analyze_files(files: Iterable[SourceFile], source: dict[str, Any]) -> Analys
     if "redis" in dependency_lower:
         database_technologies.add("Redis")
 
-    endpoints = sorted(endpoints, key=lambda item: (item.path, item.method))
+    endpoints = sorted(
+        {(item.method, item.path, item.handler): item for item in endpoints}.values(),
+        key=lambda item: (item.path, item.method),
+    )
     schemas = _unique(schemas, ("name", "kind"))
     tables = _unique(tables, ("name", "model"))
     authentication = _unique(authentication, ("mechanism", "detail"))
     external = _unique(external, ("service", "operation", "url"))
     env_vars = _unique(env_vars, ("name",))
     errors = _unique(errors, ("kind", "status_code", "detail"))
+    web["pages"] = _unique(web["pages"], ("path",))
+    web["styles"] = _unique(web["styles"], ("path",))
+    web["components"] = _unique(web["components"], ("name", "kind", "path"))
+    web["api_calls"] = _unique(web["api_calls"], ("method", "url", "client"))
+    web["interactions"] = _unique(web["interactions"], ("kind", "event", "selector"))
+    web["storage"] = _unique(web["storage"], ("storage", "operation", "key"))
     layers = [
         {"name": name, "files": sorted(set(paths)), "file_count": len(set(paths))}
         for name, paths in sorted(layer_files.items())
     ]
     if not endpoints:
-        warnings.append("Nenhum endpoint FastAPI/Flask foi identificado nos arquivos analisados.")
+        if web["pages"] or web["components"] or web["api_calls"]:
+            warnings.append("Nenhum endpoint de backend foi identificado; a interface e as chamadas do cliente foram documentadas.")
+        else:
+            warnings.append("Nenhum endpoint de backend foi identificado nos arquivos analisados.")
     if python_files and parsed_files < python_files:
         warnings.append("A análise é parcial porque alguns arquivos Python não puderam ser interpretados.")
 
@@ -639,7 +701,10 @@ def analyze_files(files: Iterable[SourceFile], source: dict[str, Any]) -> Analys
         confidence={
             "endpoints": "alta" if endpoints else "não identificado",
             "schemas_e_modelos": "alta" if schemas or tables else "não identificado",
+            "interface_web": "alta" if web["pages"] or web["styles"] or web["components"] else "não identificado",
             "camadas": "média",
             "arquivos_python_interpretados": f"{parsed_files}/{python_files}",
         },
+        languages=dict(sorted(languages.items())),
+        web=web,
     )

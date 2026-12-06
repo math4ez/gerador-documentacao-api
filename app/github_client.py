@@ -12,6 +12,7 @@ from urllib.parse import quote, urlparse
 from urllib.request import Request, urlopen
 
 from .extractor import SourceFile, _is_relevant
+from .web_extractor import language_for_path
 
 
 class RepositoryError(RuntimeError):
@@ -37,6 +38,29 @@ def parse_repository_url(url: str) -> tuple[str, str, str | None]:
     owner, repo = parts[0], parts[1].removesuffix(".git")
     branch = parts[3] if len(parts) >= 4 and parts[2] == "tree" else None
     return owner, repo, branch
+
+
+def _balanced_candidates(candidates: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
+    """Intercala linguagens para o limite não esconder HTML/CSS/JS/TS."""
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for item in candidates:
+        groups.setdefault(language_for_path(item["path"]), []).append(item)
+    for items in groups.values():
+        items.sort(key=lambda item: (item["path"].count("/"), item["path"]))
+    order = ["Configuração", "Python", "HTML", "CSS", "JavaScript", "TypeScript", "Vue", "Prisma", "Outro"]
+    selected: list[dict[str, Any]] = []
+    while len(selected) < limit:
+        progressed = False
+        for language in order:
+            items = groups.get(language) or []
+            if items:
+                selected.append(items.pop(0))
+                progressed = True
+                if len(selected) >= limit:
+                    break
+        if not progressed:
+            break
+    return selected
 
 
 class GitHubClient:
@@ -93,14 +117,9 @@ class GitHubClient:
             and _is_relevant(item.get("path", ""))
             and int(item.get("size") or 0) <= MAX_FILE_BYTES
         ]
-        candidates.sort(key=lambda item: (
-            0 if item["path"].endswith(".py") else 1,
-            item["path"].count("/"),
-            item["path"],
-        ))
         if len(candidates) > MAX_FILES:
-            warnings.append(f"Somente os primeiros {MAX_FILES} arquivos relevantes foram analisados.")
-            candidates = candidates[:MAX_FILES]
+            warnings.append(f"Somente {MAX_FILES} arquivos relevantes foram analisados, intercalando as linguagens encontradas.")
+        candidates = _balanced_candidates(candidates, MAX_FILES)
 
         files: list[SourceFile] = []
         total = 0
@@ -122,7 +141,7 @@ class GitHubClient:
             files.append(SourceFile(path=path, content=content))
             total += size
         if not files:
-            raise RepositoryError("Nenhum arquivo Python ou de configuração analisável foi encontrado.")
+            raise RepositoryError("Nenhum arquivo Python, HTML, CSS, JavaScript, TypeScript ou de configuração analisável foi encontrado.")
         source = {
             "type": "github",
             "url": metadata.get("html_url") or f"https://github.com/{owner}/{repo}",
@@ -143,14 +162,20 @@ def read_local_repository(path: str | Path) -> tuple[list[SourceFile], dict[str,
     files: list[SourceFile] = []
     warnings: list[str] = []
     total = 0
+    local_candidates = []
     for candidate in sorted(root.rglob("*")):
         if not candidate.is_file():
             continue
         relative = candidate.relative_to(root).as_posix()
-        if not _is_relevant(relative) or candidate.stat().st_size > MAX_FILE_BYTES:
-            continue
-        if len(files) >= MAX_FILES or total + candidate.stat().st_size > MAX_TOTAL_BYTES:
-            warnings.append("Limite de leitura atingido; a análise local é parcial.")
+        if _is_relevant(relative) and candidate.stat().st_size <= MAX_FILE_BYTES:
+            local_candidates.append({"path": relative, "candidate": candidate})
+    if len(local_candidates) > MAX_FILES:
+        warnings.append("Limite de leitura atingido; a análise local é parcial e intercala as linguagens encontradas.")
+    for item in _balanced_candidates(local_candidates, MAX_FILES):
+        candidate = item["candidate"]
+        relative = item["path"]
+        if total + candidate.stat().st_size > MAX_TOTAL_BYTES:
+            warnings.append("Limite total de leitura atingido; a análise local é parcial.")
             break
         try:
             content = candidate.read_text(encoding="utf-8")

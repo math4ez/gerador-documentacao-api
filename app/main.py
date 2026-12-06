@@ -22,7 +22,7 @@ store = AnalysisStore(DB_PATH)
 app = FastAPI(
     title="Gerador inteligente de documentação de APIs",
     description=(
-        "Analisa repositórios Python públicos do GitHub e gera documentação "
+        "Analisa repositórios públicos do GitHub com Python, HTML, CSS, JavaScript e TypeScript e gera documentação "
         "com evidências de código."
     ),
     version="0.1.0",

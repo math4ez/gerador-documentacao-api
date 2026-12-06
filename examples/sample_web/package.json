@@ -1,0 +1,1 @@
+{"dependencies":{"express":"^4.19.2","zod":"^3.23.8"},"devDependencies":{"typescript":"^5.5.0"},"name":"sample-web","private":true,"scripts":{"dev":"tsx src/server.ts"},"type":"module"}

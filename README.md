@@ -1,12 +1,16 @@
 # Gerador inteligente de documentação de APIs
 
-Ferramenta que lê um repositório Python público do GitHub, extrai evidências do
-código sem executá-lo e gera documentação em Markdown e um rascunho OpenAPI.
+Ferramenta que lê um repositório público do GitHub com Python, HTML, CSS,
+JavaScript ou TypeScript, extrai evidências do código sem executá-lo e gera
+documentação em Markdown e um rascunho OpenAPI.
 
-O extrator identifica endpoints FastAPI/Flask, parâmetros, schemas Pydantic,
-tabelas e modelos de persistência, autenticação, chamadas externas, variáveis
-de ambiente, erros, dependências e camadas prováveis do projeto. Cada fato
-importante aponta para o arquivo e a linha de origem.
+O extrator identifica endpoints FastAPI, Flask, Express, Fastify, NestJS e
+Next.js; páginas HTML, formulários, links e assets; variáveis, classes,
+breakpoints e animações CSS; componentes React, Angular/Ionic e Vue; chamadas
+`fetch`/Axios; schemas Pydantic, TypeScript e Zod; tabelas e modelos de
+persistência; autenticação; integrações; variáveis de ambiente; erros;
+dependências e camadas prováveis. Cada fato importante aponta para o arquivo
+e a linha de origem.
 
 **Demo ao vivo:** https://math4ez.github.io/Portfolio-PRINCIPAL/gerador-documentacao-api/
 
@@ -20,7 +24,7 @@ endpoints, campos e regras que não existem.
 
 Este projeto separa as responsabilidades:
 
-1. **Code extractor determinístico** coleta fatos do código com AST.
+1. **Code extractor determinístico** coleta fatos com AST em Python e parsers/regras auditáveis em HTML, CSS, JavaScript e TypeScript.
 2. **Gerador** transforma as evidências em Markdown e OpenAPI.
 3. **LLM opcional** apenas sintetiza as evidências já extraídas.
 
@@ -33,12 +37,24 @@ preenchidos por suposição.
 - Aceita branch específica em URLs no formato `/tree/<branch>`.
 - Identifica rotas FastAPI e Flask, inclusive prefixos de `APIRouter`,
   `Blueprint` e `include_router`.
+- Identifica rotas Express, Fastify, NestJS e Next.js, inclusive prefixos
+  simples de routers e controllers.
+- Documenta páginas HTML: título, idioma, metadados, títulos, seções,
+  formulários e campos, links, assets, IDs, classes e atributos de
+  acessibilidade.
+- Documenta CSS/SCSS/Sass/Less: seletores, classes, IDs, variáveis, media
+  queries, keyframes, imports e recursos como Grid, Flexbox e animações.
+- Identifica componentes React, Angular/Ionic e Vue, eventos DOM, seleção de
+  elementos e uso de `localStorage`/`sessionStorage`.
 - Extrai parâmetros, status de sucesso, modelos de resposta e dependências.
-- Extrai schemas Pydantic e dataclasses.
-- Identifica tabelas SQL, modelos ORM e tecnologias de persistência.
-- Detecta esquemas comuns de autenticação e dependências de segurança.
-- Detecta chamadas HTTP externas e variáveis de ambiente referenciadas.
-- Registra `HTTPException`, exceções levantadas e blocos de tratamento.
+- Extrai schemas Pydantic, dataclasses, interfaces/tipos TypeScript e Zod.
+- Identifica tabelas SQL, modelos ORM, Prisma, TypeORM, Mongoose e Sequelize.
+- Detecta esquemas comuns de autenticação, JWT, Passport, bcrypt, guards e
+  dependências de segurança.
+- Detecta chamadas `fetch`/Axios, integrações externas e variáveis de
+  ambiente referenciadas em Python, JavaScript e TypeScript.
+- Registra `HTTPException`, exceções HTTP, respostas de erro e blocos de
+  tratamento.
 - Classifica camadas prováveis: API, serviços, persistência, autenticação,
   integrações, schemas, interface, testes e configuração.
 - Gera `API.md`, `openapi.json` e `analysis.json`.
@@ -60,6 +76,14 @@ Ao analisar `math4ez/assistente-suporte-rag`, o MVP identificou:
 Esses números correspondem ao commit analisado durante o desenvolvimento e
 podem mudar conforme o repositório evolui.
 
+A expansão web também foi testada em repositórios reais do autor:
+
+- `math4ez/Portfolio-PRINCIPAL`: 6 páginas HTML, 1 arquivo CSS e 1 JavaScript;
+  identificou títulos, formulário, variáveis CSS, breakpoints e chamadas do
+  cliente, sem inventar endpoints de backend.
+- `math4ez/ifoot`: 12 páginas HTML, 13 arquivos CSS, 60 arquivos TypeScript e
+  11 componentes Angular/Ionic identificados.
+
 ## Como rodar a CLI
 
 ```bash
@@ -75,6 +99,7 @@ Para analisar um diretório local:
 
 ```bash
 python cli.py examples/sample_api --local --output documentacao-gerada
+python cli.py examples/sample_web --local --output documentacao-web
 ```
 
 A saída contém:
@@ -171,13 +196,15 @@ URLs inválidas, repositório ou branch inexistente, limite da API do GitHub e
 falha de rede geram mensagens controladas. Arquivos binários, grandes demais,
 fora do escopo ou em pastas de dependências são ignorados. Há limites de
 quantidade de arquivos, tamanho individual e tamanho total. Erro de sintaxe em
-um arquivo Python gera aviso e análise parcial, sem cancelar os demais. Falha
+um arquivo Python gera aviso e análise parcial, sem cancelar os demais. HTML
+malformado e `package.json` inválido também geram avisos controlados. Falha
 do LLM cai para a documentação determinística. Possíveis segredos literais são
 sinalizados sem reproduzir o valor.
 
 ### 5. Como foi estruturado o projeto e por quê?
 
-`app/extractor.py` concentra a análise AST e a classificação de camadas;
+`app/extractor.py` concentra a análise AST de Python e a classificação de
+camadas; `app/web_extractor.py` concentra HTML, CSS, JavaScript e TypeScript;
 `app/github_client.py` isola GitHub e leitura local; `app/generator.py` gera
 Markdown, OpenAPI e a síntese opcional; `app/database.py` persiste análises;
 `app/service.py` orquestra o fluxo; e `app/main.py` expõe a API. CLI,
@@ -188,8 +215,9 @@ persistência, geração ou interface.
 ### 6. Como foi utilizada a IA dentro desse software?
 
 A IA é opcional e fica restrita à síntese textual. Os fatos — endpoints,
-schemas, tabelas, autenticação, integrações, erros e camadas — são extraídos
-deterministicamente com AST e regras auditáveis. Quando ativado, o LLM recebe
+páginas, componentes, estilos, schemas, tabelas, autenticação, integrações,
+erros e camadas — são extraídos deterministicamente com AST, parsers e regras
+auditáveis. Quando ativado, o LLM recebe
 somente evidências estruturadas e deve citar arquivos, declarar lacunas e não
 inventar comportamento. A demo pública não chama LLM e não expõe chave alguma.
 
@@ -198,7 +226,8 @@ inventar comportamento. A demo pública não chama LLM e não expõe chave algum
 ```text
 app/
   database.py       cache e histórico em SQLite
-  extractor.py      análise AST e classificação de camadas
+  extractor.py      análise AST de Python e classificação de camadas
+  web_extractor.py  HTML, CSS, JavaScript e TypeScript
   generator.py      Markdown, OpenAPI e síntese opcional
   github_client.py  leitura limitada do GitHub e de diretórios locais
   main.py           API FastAPI
@@ -208,7 +237,9 @@ streamlit_app.py
 docs/
   index.html        demo estática conectada ao GitHub
   screenshots/
-examples/sample_api/
+examples/
+  sample_api/       exemplo FastAPI
+  sample_web/       exemplo HTML, CSS e TypeScript/Express
 tests/
 Dockerfile
 ```
@@ -219,26 +250,32 @@ Dockerfile
 python -m unittest discover -s tests -v
 ```
 
-Os testes cobrem extração de rotas com prefixos, schemas, tabela SQL,
-autenticação, integração externa, variável de ambiente, erro HTTP, geração de
-Markdown/OpenAPI, análise parcial com sintaxe inválida, persistência e API.
+Os 8 testes cobrem rotas Python e Express com prefixos, HTML, CSS,
+TypeScript, React, NestJS, schemas, tabela SQL, autenticação, integração
+externa, variável de ambiente, erro HTTP, geração de Markdown/OpenAPI, análise
+parcial com sintaxe inválida, persistência e API.
 
 ## Limitações e próximos passos
 
-- O MVP é focado em Python, FastAPI e Flask.
-- Rotas geradas dinamicamente podem não ser identificadas por análise estática.
+- O suporte atual cobre Python, HTML, CSS, JavaScript e TypeScript, com foco
+  em FastAPI, Flask, Express, Fastify, NestJS, Next.js, React, Angular/Ionic
+  e Vue. Outros frameworks podem ser documentados parcialmente.
+- Rotas e componentes gerados dinamicamente podem não ser identificados por
+  análise estática.
 - Prefixos de routers importados de outros módulos nem sempre podem ser
   resolvidos sem uma análise de grafo mais completa.
+- A demo limita a leitura a 100 arquivos e a versão Python a 160, intercalando
+  as linguagens para não esconder HTML/CSS/JS/TS em repositórios grandes.
 - A classificação de camadas é provável, não uma verdade arquitetural absoluta.
 - O OpenAPI gerado é um rascunho e precisa de revisão antes de virar contrato.
 - Repositórios privados exigem autorização adequada do GitHub.
-- Próximos passos naturais: JavaScript/TypeScript, Java/Spring, GitHub App,
-  comparação entre commits, comentários em pull requests e fila assíncrona.
+- Próximos passos naturais: Java/Spring, C#/ASP.NET, GitHub App, comparação
+  entre commits, comentários em pull requests e fila assíncrona.
 
 ## Tecnologias
 
 Python, AST, FastAPI, Pydantic, SQLite, Streamlit, GitHub REST API, Markdown,
-OpenAPI, HTML, CSS e JavaScript.
+OpenAPI, HTML, CSS, JavaScript e TypeScript.
 
 ## Autor
 

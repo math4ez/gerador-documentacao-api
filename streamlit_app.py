@@ -15,7 +15,7 @@ from app.service import analyze_repository
 st.set_page_config(page_title="Gerador de documentação de APIs", layout="wide")
 st.title("Gerador inteligente de documentação de APIs")
 st.write(
-    "Informe um repositório público Python do GitHub. O sistema extrai "
+    "Informe um repositório público do GitHub com Python, HTML, CSS, JavaScript ou TypeScript. O sistema extrai "
     "endpoints, schemas, banco, autenticação, integrações, erros e camadas, "
     "sempre com evidências de arquivo e linha."
 )
@@ -40,7 +40,7 @@ if st.button("Analisar e gerar documentação", type="primary"):
         summary = result["summary"]
         columns = st.columns(4)
         columns[0].metric("Endpoints", len(summary["endpoints"]))
-        columns[1].metric("Schemas", len(summary["schemas"]))
+        columns[1].metric("Schemas/componentes", len(summary["schemas"]) + len(summary.get("web", {}).get("components", [])))
         columns[2].metric("Camadas", len(summary["layers"]))
         columns[3].metric("Arquivos", summary["files_analyzed"])
         if result.get("cached"):

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Exemplo de interface para o gerador de documentação.">
+  <title>Pedidos Web</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar"><nav aria-label="Principal"><a href="#pedidos">Pedidos</a></nav></header>
+  <main>
+    <section id="pedidos" class="panel">
+      <h1>Pedidos</h1>
+      <form id="order-form" action="/api/orders" method="post">
+        <label for="customer">Cliente</label>
+        <input id="customer" name="customer" required>
+        <button type="submit">Enviar</button>
+      </form>
+    </section>
+  </main>
+  <script type="module" src="./src/client.ts"></script>
+</body>
+</html>

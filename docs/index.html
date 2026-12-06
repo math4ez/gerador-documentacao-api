@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Gerador inteligente de documentação de APIs: lê um repositório público do GitHub, extrai evidências do código e gera documentação em Markdown e OpenAPI.">
+  <meta name="description" content="Gerador inteligente de documentação: lê repositórios Python, HTML, CSS, JavaScript e TypeScript do GitHub, extrai evidências e gera Markdown e OpenAPI.">
   <title>Gerador de documentação de APIs — Matheus Brasil</title>
   <style>
     :root{
@@ -46,6 +46,9 @@
     .primary:disabled{opacity:.62;cursor:wait}
     .secondary{background:#fff;border:1px solid var(--line);color:var(--ink)}
     .hint,.status{color:var(--muted);font-size:13px;line-height:1.5}
+    .examples{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+    .example-button{background:#fff;border:1px solid var(--line);color:var(--ink);padding:8px 10px;font-size:12px}
+    .example-button:hover{border-color:var(--accent);color:var(--accent-dark)}
     .status{margin-top:14px;padding:12px;background:#f8f4ec;border:1px solid var(--line)}
     .status.error{color:#991b1b;background:#fef2f2;border-color:#fecaca}
     .metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:20px 0}
@@ -97,8 +100,8 @@
     <section class="hero">
       <div>
         <div class="eyebrow">Code extractor + documentação com evidências</div>
-        <h1>Do repositório para a documentação da API.</h1>
-        <p class="lead">Informe um repositório público Python do GitHub. A ferramenta identifica endpoints, schemas, banco de dados, autenticação, integrações, erros e camadas prováveis — sem executar o código analisado.</p>
+        <h1>Do repositório para a documentação do projeto.</h1>
+        <p class="lead">Informe um repositório público do GitHub com Python, HTML, CSS, JavaScript ou TypeScript. A ferramenta identifica endpoints, páginas, componentes, estilos, schemas, banco de dados, autenticação, integrações, erros e camadas prováveis — sem executar o código analisado.</p>
       </div>
       <aside class="principle">
         <strong>Sem documentação inventada</strong>
@@ -108,24 +111,28 @@
 
     <section class="workspace" aria-label="Gerador de documentação">
       <div class="panel">
-        <div class="panel-head"><h2>Analisar repositório</h2><span class="doc-meta">GitHub público · Python</span></div>
+        <div class="panel-head"><h2>Analisar repositório</h2><span class="doc-meta">GitHub público · Python + web</span></div>
         <div class="panel-body">
           <label for="repoInput">URL ou owner/repositório</label>
           <div class="repo-row">
             <input id="repoInput" value="math4ez/assistente-suporte-rag" autocomplete="off" spellcheck="false">
             <button class="primary" id="analyzeButton" type="button">Analisar</button>
           </div>
-          <p class="hint">MVP com suporte principal a FastAPI e Flask. Repositórios privados exigem a versão Python com autorização do GitHub.</p>
+          <p class="hint">Suporte a FastAPI, Flask, Express, Fastify, NestJS, Next.js, React, Angular, Vue, HTML e CSS. Repositórios privados exigem a versão Python com autorização do GitHub.</p>
+          <div class="examples" aria-label="Exemplos de repositórios">
+            <button class="example-button" type="button" data-repo="math4ez/assistente-suporte-rag">Exemplo Python/API</button>
+            <button class="example-button" type="button" data-repo="math4ez/Portfolio-PRINCIPAL">Exemplo HTML/CSS/JS</button>
+          </div>
           <div class="status" id="status" role="status" aria-live="polite">Exemplo local carregado. Preparando análise do GitHub…</div>
 
           <div class="metrics" aria-label="Resumo da análise">
             <div class="metric"><strong id="metricEndpoints">2</strong><span>Endpoints</span></div>
-            <div class="metric"><strong id="metricSchemas">2</strong><span>Schemas</span></div>
+            <div class="metric"><strong id="metricSchemas">2</strong><span id="metricSchemasLabel">Schemas</span></div>
             <div class="metric"><strong id="metricLayers">5</strong><span>Camadas</span></div>
             <div class="metric"><strong id="metricFiles">1</strong><span>Arquivos</span></div>
           </div>
 
-          <div class="section-label">Endpoints encontrados</div>
+          <div class="section-label" id="endpointLabel">Endpoints encontrados</div>
           <ul class="endpoint-list" id="endpointList"></ul>
 
           <div class="section-label">Camadas prováveis</div>
@@ -148,7 +155,7 @@
       </div>
     </section>
 
-    <p class="note">A demo usa a API pública do GitHub diretamente no navegador e um extrator leve em JavaScript. A versão Python faz a análise completa com AST, persistência em SQLite, CLI, FastAPI, Streamlit e síntese opcional por LLM.</p>
+    <p class="note">A demo usa a API pública do GitHub diretamente no navegador e um extrator leve em JavaScript para Python, HTML, CSS, JS e TS. A versão Python faz a análise completa com AST e parsers web, persistência em SQLite, CLI, FastAPI, Streamlit e síntese opcional por LLM.</p>
   </main>
 
   <footer>
@@ -190,6 +197,36 @@ def get_order(order_id: int):
 
 app.include_router(router, prefix="/api/v1")`;
 
+const SAMPLE_FILES = [
+  {path:"main.py",content:SAMPLE_CODE},
+  {path:"index.html",content:`<!doctype html><html lang="pt-BR"><head><title>Pedidos Web</title><link rel="stylesheet" href="styles.css"></head><body><main><section id="pedidos"><h1>Pedidos</h1><form id="order-form" action="/api/orders" method="post"><input name="customer" required><button>Enviar</button></form></section></main><script src="src/client.ts"><\/script></body></html>`},
+  {path:"styles.css",content:`:root{--brand:#14532d}.panel{display:grid;animation:fade 200ms}@keyframes fade{from{opacity:0}to{opacity:1}}@media(max-width:640px){.panel{padding:1rem}}`},
+  {path:"src/client.ts",content:`const form=document.querySelector("#order-form");form?.addEventListener("submit",async event=>{event.preventDefault();localStorage.getItem("access_token");await fetch("/api/orders",{method:"POST"});});`},
+  {path:"package.json",content:JSON.stringify({dependencies:{express:"^4.19.2",react:"^18.3.1",zod:"^3.23.8"},devDependencies:{typescript:"^5.5.0"}})}
+];
+const FRAMEWORK_PACKAGES = {
+  express:"Express",fastify:"Fastify","@nestjs/core":"NestJS",next:"Next.js",react:"React",
+  vue:"Vue",nuxt:"Nuxt","@angular/core":"Angular","@ionic/angular":"Ionic",svelte:"Svelte",
+  vite:"Vite",tailwindcss:"Tailwind CSS",prisma:"Prisma","@prisma/client":"Prisma",
+  typeorm:"TypeORM",mongoose:"Mongoose",sequelize:"Sequelize",zod:"Zod",axios:"Axios"
+};
+function extension(path){ const match=path.toLowerCase().match(/(\.[a-z0-9]+)$/); return match?match[1]:""; }
+function languageFor(path){
+  const ext=extension(path), name=path.split("/").pop();
+  if(ext===".py") return "Python";
+  if([".html",".htm"].includes(ext)) return "HTML";
+  if([".css",".scss",".sass",".less"].includes(ext)) return "CSS";
+  if([".js",".mjs",".cjs",".jsx"].includes(ext)) return "JavaScript";
+  if([".ts",".tsx",".mts",".cts"].includes(ext)) return "TypeScript";
+  if(ext===".vue") return "Vue";
+  if(ext===".prisma") return "Prisma";
+  if(["package.json","tsconfig.json","jsconfig.json","angular.json","README.md","Dockerfile"].includes(name)||/requirements.*\.txt$/.test(name)) return "Configuração";
+  return "Outro";
+}
+function escapeHtml(value){
+  return String(value ?? "").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+}
+
 const state = { markdown:"", openapi:{}, source:"exemplo local" };
 const $ = id => document.getElementById(id);
 
@@ -210,18 +247,20 @@ function joinPaths(prefix, path){
 }
 function lineOf(content, index){ return content.slice(0,index).split("\n").length; }
 function layerFor(path, content){
-  const lower = path.toLowerCase(), layers = [];
-  const has = words => words.some(word => lower.split(/[\/._-]/).includes(word));
-  if(has(["main","api","routes","router","views","controllers"]) || /from fastapi|from flask/.test(content)) layers.push("API e rotas");
-  if(has(["service","services","domain","usecase"])) layers.push("Serviços e regras de negócio");
-  if(has(["database","repository","models","storage","db"]) || /sqlalchemy|sqlite3|pymongo|redis/.test(content)) layers.push("Persistência e banco de dados");
-  if(has(["auth","security","permission"]) || /HTTPBearer|OAuth2|login_required|jwt/.test(content)) layers.push("Autenticação e autorização");
-  if(has(["client","integration","external","gateway"]) || /requests\.|httpx\.|urlopen/.test(content)) layers.push("Integrações externas");
-  if(has(["schema","schemas","dto","models"]) || /BaseModel/.test(content)) layers.push("Modelos e schemas");
-  if(has(["streamlit","ui","frontend","templates"]) || /import streamlit/.test(content)) layers.push("Interface do usuário");
-  if(lower.includes("test")) layers.push("Testes");
-  if(/requirements|pyproject|dockerfile|config/.test(lower)) layers.push("Configuração");
-  return layers.length ? layers : ["Utilitários e suporte"];
+  const lower=path.toLowerCase(), ext=extension(path), layers=[];
+  const parts=lower.split(/[\/._-]+/);
+  const has=words=>words.some(word=>parts.includes(word));
+  if(lower.endsWith("readme.md")) return ["Configuração"];
+  if(has(["api","routes","router","controllers","controller"]) || /from fastapi|from flask|from ["']express["']|from ["']fastify["']|@Controller\s*\(/.test(content) || (ext===".py"&&has(["main"]))) layers.push("API e rotas");
+  if(has(["service","services","domain","usecase","assistant","retrieval","knowledge","embeddings","uploads"])) layers.push("Serviços e regras de negócio");
+  if(has(["database","repository","models","model","entities","entity","storage","db","prisma"]) || /sqlalchemy|sqlite3|pymongo|redis|typeorm|mongoose|sequelize|PrismaClient/.test(content)) layers.push("Persistência e banco de dados");
+  if(has(["auth","security","permission","guard","guards"]) || /HTTPBearer|OAuth2|login_required|jwt|passport|bcrypt|@UseGuards/.test(content)) layers.push("Autenticação e autorização");
+  if(has(["client","integration","external","gateway","microsoft","learn"]) || /requests\.|httpx\.|urlopen|axios/.test(content)) layers.push("Integrações externas");
+  if(has(["schema","schemas","dto","models","model","types","interfaces"]) || /BaseModel|z\.object/.test(content) || ext===".prisma") layers.push("Modelos e schemas");
+  if([".html",".htm",".css",".scss",".sass",".less",".jsx",".tsx",".vue"].includes(ext) || has(["streamlit","ui","frontend","templates","components","component","pages","page","views","view"]) || /import streamlit|from ["']react["']|from ["']vue["']|@angular|document\.|window\.|localStorage|sessionStorage/.test(content)) layers.push("Interface do usuário");
+  if(parts.includes("tests")||parts.includes("test")||lower.includes(".spec.")||lower.includes(".test.")) layers.push("Testes");
+  if(/requirements|pyproject|dockerfile|package\.json|tsconfig|jsconfig|angular\.json|config/.test(lower)) layers.push("Configuração");
+  return layers.length?layers:["Utilitários e suporte"];
 }
 
 function extract(files, source){
@@ -229,6 +268,203 @@ function extract(files, source){
   const layers = new Map();
   const dependencies = new Set();
   let frameworks = new Set();
+  const web={pages:[],styles:[],components:[],apiCalls:[],interactions:[],storage:[]};
+  const languages={};
+  files.forEach(file=>{const language=languageFor(file.path);languages[language]=(languages[language]||0)+1;});
+  const addExternal=(service,operation,url,file,line)=>{
+    if(service) external.push({service,operation,url:url||"",file:file.path,line});
+  };
+  const hostOf=url=>{try{return new URL(url).host;}catch{return "";}};
+  function extractHtml(file,content=file.content,offset=0){
+    const doc=new DOMParser().parseFromString(content,"text/html");
+    const text=value=>(value||"").replace(/\s+/g," ").trim();
+    const headings=[...doc.querySelectorAll("h1,h2,h3")].slice(0,40).map(item=>({level:Number(item.tagName[1]),id:item.id||"",text:text(item.textContent)}));
+    const sections=[...doc.querySelectorAll("section,article,main,nav,header,footer,aside,dialog,details")].slice(0,60).map(item=>({tag:item.tagName.toLowerCase(),id:item.id||"",class:item.className||""}));
+    const forms=[...doc.querySelectorAll("form")].slice(0,30).map(form=>({
+      id:form.id||"",action:form.getAttribute("action")||"",method:(form.getAttribute("method")||"GET").toUpperCase(),
+      fields:[...form.querySelectorAll("input,select,textarea,button")].map(field=>({tag:field.tagName.toLowerCase(),name:field.getAttribute("name")||"",id:field.id||"",type:field.getAttribute("type")||field.tagName.toLowerCase(),required:field.hasAttribute("required")}))
+    }));
+    const links=[...doc.querySelectorAll("a[href]")].slice(0,80).map(link=>{
+      const href=link.getAttribute("href")||"";
+      return {href,kind:href.startsWith("#")?"âncora":/^https?:\/\//.test(href)?"externo":"interno"};
+    });
+    const assets=[];
+    doc.querySelectorAll("script[src],link[href],img[src]").forEach(item=>{
+      const url=item.getAttribute("src")||item.getAttribute("href")||"";
+      const kind=item.tagName.toLowerCase()==="img"?"imagem":item.tagName.toLowerCase()==="script"?"script":(item.getAttribute("rel")||"link");
+      assets.push({kind,url,alt:item.getAttribute("alt")||""});
+      addExternal(hostOf(url),`asset ${kind}`,url,file,1);
+    });
+    const ids=[...new Set([...doc.querySelectorAll("[id]")].map(item=>item.id))].slice(0,60);
+    const classes=[...new Set([...doc.querySelectorAll("[class]")].flatMap(item=>[...item.classList]))].slice(0,80);
+    const accessibility={};
+    doc.querySelectorAll("*").forEach(item=>[...item.attributes].forEach(attr=>{
+      if(attr.name.startsWith("aria-")||attr.name==="role") accessibility[attr.name]=(accessibility[attr.name]||0)+1;
+    }));
+    web.pages.push({
+      path:file.path,title:text(doc.title),lang:doc.documentElement.lang||"",
+      description:doc.querySelector('meta[name="description"]')?.getAttribute("content")||"",
+      viewport:doc.querySelector('meta[name="viewport"]')?.getAttribute("content")||"",
+      headings,sections,forms,links,assets:assets.slice(0,80),ids,classes,accessibility,
+      inlineScripts:[...doc.querySelectorAll("script:not([src])")].length,
+      inlineStyles:doc.querySelectorAll("style").length,file:file.path,line:1
+    });
+    forms.forEach(form=>{
+      if(form.action) web.apiCalls.push({method:form.method,url:form.action,client:"formulário HTML",file:file.path,line:1});
+    });
+    for(const match of content.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)){
+      if(match[1].trim()) extractScript(file,match[1],offset+match.index);
+    }
+  }
+  function extractCss(file,content=file.content){
+    const clean=content.replace(/\/\*[\s\S]*?\*\//g,"");
+    const selectors=[];
+    for(const match of clean.matchAll(/(^|[{}])\s*([^{}@][^{}]*)\{/g)){
+      const selector=match[2].replace(/\s+/g," ").trim();
+      if(selector&&!selector.startsWith("%")) selectors.push(selector);
+    }
+    const variables=[...clean.matchAll(/(--[\w-]+)\s*:\s*([^;{}]+)/g)].map(match=>({name:match[1],value:match[2].trim(),line:lineOf(clean,match.index)}));
+    const media=[...clean.matchAll(/@media\s*([^{]+)\{/g)].map(match=>({query:match[1].replace(/\s+/g," ").trim(),line:lineOf(clean,match.index)}));
+    const keyframes=[...clean.matchAll(/@keyframes\s+([\w-]+)/g)].map(match=>({name:match[1],line:lineOf(clean,match.index)}));
+    const imports=[...clean.matchAll(/@import\s+(?:url\()?['"]([^'")]+)/g)].map(match=>({url:match[1],line:lineOf(clean,match.index)}));
+    imports.forEach(item=>addExternal(hostOf(item.url),"CSS @import",item.url,file,item.line));
+    const features=[];
+    [["CSS Grid",/display\s*:\s*grid/],["Flexbox",/display\s*:\s*flex/],["variáveis CSS",/var\(--/],["animações",/animation\s*:/],["transições",/transition\s*:/],["prefers-reduced-motion",/prefers-reduced-motion/],["dark mode",/prefers-color-scheme\s*:\s*dark/]].forEach(([label,pattern])=>{if(pattern.test(clean))features.push(label);});
+    web.styles.push({
+      path:file.path,selectors:selectors.slice(0,120),
+      classes:[...new Set(selectors.join(" ").match(/\.([A-Za-z_][\w-]*)/g)?.map(item=>item.slice(1))||[])].slice(0,160),
+      ids:[...new Set(selectors.join(" ").match(/#([A-Za-z_][\w-]*)/g)?.map(item=>item.slice(1))||[])].slice(0,80),
+      variables:variables.slice(0,100),media,keyframes,imports,features,file:file.path,line:1
+    });
+  }
+  function addEndpoint(method,path,handler,framework,file,line){
+    const normalized=joinPaths("",path).replace(/:([A-Za-z_$][\w$]*)/g,"{$1}").replace(/\[(\.\.\.)?([^\]]+)\]/g,"{$2}");
+    const parameters=[...path.matchAll(/:([A-Za-z_$][\w$]*)|\{([^}]+)\}|\[([^\]]+)\]/g)].map(match=>({name:(match[1]||match[2]||match[3]||"").replace(/^\.\.\./,""),type:"string",required:true})).filter(item=>item.name);
+    endpoints.push({method:method.toUpperCase(),path:normalized,handler,framework,status:"",response:"",parameters,file:file.path,line});
+    frameworks.add(framework);
+  }
+  function extractScript(file,content=file.content,offset=0){
+    const imports=new Set();
+    for(const pattern of [/\bfrom\s+['"]([^'"]+)['"]/g,/\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g,/\brequire\s*\(\s*['"]([^'"]+)['"]\s*\)/g,/^\s*import\s+['"]([^'"]+)['"]/gm]){
+      for(const match of content.matchAll(pattern)) imports.add(match[1]);
+    }
+    imports.forEach(module=>{
+      const root=module.startsWith("@")?module.split("/").slice(0,2).join("/"):module.split("/")[0];
+      if(!module.startsWith(".")&&!module.startsWith("/")) dependencies.add(root);
+      if(FRAMEWORK_PACKAGES[root]) frameworks.add(FRAMEWORK_PACKAGES[root]);
+    });
+    const roots=new Set([...imports].map(item=>item.startsWith("@")?item.split("/").slice(0,2).join("/"):item.split("/")[0]));
+    let serverFramework=roots.has("express")||/\bexpress\s*\(/.test(content)?"Express":roots.has("fastify")||/\bFastify\s*\(/.test(content)?"Fastify":"";
+    if(serverFramework){
+      const prefixes={};
+      for(const match of content.matchAll(/\b(?:app|server|fastify)\.use\s*\(\s*['"]([^'"]+)['"]\s*,\s*([A-Za-z_$][\w$]*)/g)) prefixes[match[2]]=match[1];
+      for(const match of content.matchAll(/\b(app|router|server|fastify|api|routes)\.(get|post|put|patch|delete|head|options|all)\s*\(\s*['"`]([^'"`]+)['"`]/gi)){
+        if(!match[3].startsWith("/")) continue;
+        const methods=match[2].toLowerCase()==="all"?["GET","POST","PUT","PATCH","DELETE"]:[match[2].toUpperCase()];
+        methods.forEach(method=>addEndpoint(method,joinPaths(prefixes[match[1]]||"",match[3]),`${match[1]}.${match[2].toLowerCase()}`,serverFramework,file,lineOf(file.content,offset+match.index)));
+      }
+      for(const match of content.matchAll(/\.route\s*\(\s*\{([^{}]*)\}\s*\)/gs)){
+        const method=(match[1].match(/method\s*:\s*['"](\w+)['"]/)||[])[1]||"GET";
+        const url=(match[1].match(/(?:url|path)\s*:\s*['"]([^'"]+)['"]/)||[])[1]||"";
+        if(url) addEndpoint(method,url,"route",serverFramework,file,lineOf(file.content,offset+match.index));
+      }
+    }
+    const controller=content.match(/@Controller\s*\(\s*(?:['"]([^'"]*)['"])?\s*\)/);
+    if(controller||roots.has("@nestjs/core")){
+      const prefix=controller?.[1]||"";
+      for(const match of content.matchAll(/@(Get|Post|Put|Patch|Delete|Head|Options)\s*\(\s*(?:['"]([^'"]*)['"])?\s*\)\s*(?:async\s+)?([A-Za-z_$][\w$]*)/g)){
+        addEndpoint(match[1],joinPaths(prefix,match[2]||""),match[3],"NestJS",file,lineOf(file.content,offset+match.index));
+      }
+    }
+    const parts=file.path.split("/");
+    if(["route.ts","route.js"].includes(parts.at(-1))&&parts.includes("app")){
+      const path="/"+parts.slice(parts.indexOf("app")+1,-1).join("/");
+      for(const match of content.matchAll(/export\s+(?:async\s+)?function\s+(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b/g)){
+        addEndpoint(match[1],path,match[1],"Next.js",file,lineOf(file.content,offset+match.index));
+      }
+    }
+    for(const match of content.matchAll(/\b(?:export\s+)?(?:interface|type)\s+([A-Za-z_$][\w$]*)\s*(?:extends\s+[^{=]+)?(?:=\s*)?\{([^{}]*)\}/gs)){
+      const fields=[];
+      for(const field of match[2].matchAll(/^\s*(?:readonly\s+)?([A-Za-z_$][\w$]*)(\?)?\s*:\s*([^;,\n]+)[;,]?\s*$/gm)){
+        fields.push({name:field[1],type:field[3].trim(),required:!field[2]});
+      }
+      if(fields.length) schemas.push({name:match[1],kind:"TypeScript",fields,file:file.path,line:lineOf(file.content,offset+match.index)});
+    }
+    for(const match of content.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*z\.object\s*\(\s*\{([^{}]*)\}/gs)){
+      const fields=[...match[2].matchAll(/([A-Za-z_$][\w$]*)\s*:\s*z\.([A-Za-z]+)([^\n,}]*)/g)].map(field=>({name:field[1],type:field[2],required:!field[3].includes(".optional()")}));
+      schemas.push({name:match[1],kind:"Zod",fields,file:file.path,line:lineOf(file.content,offset+match.index)});
+      frameworks.add("Zod");
+    }
+    if([".jsx",".tsx"].includes(extension(file.path))||roots.has("react")){
+      for(const pattern of [/export\s+(?:default\s+)?function\s+([A-Z][\w$]*)\s*\(/g,/export\s+(?:default\s+)?const\s+([A-Z][\w$]*)\s*(?::[^=]+)?=\s*(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/g,/export\s+class\s+([A-Z][\w$]*)\s+extends\s+(?:React\.)?Component/g]){
+        for(const match of content.matchAll(pattern)){
+          web.components.push({name:match[1],kind:"React",path:file.path,file:file.path,line:lineOf(file.content,offset+match.index)});
+          frameworks.add("React");
+        }
+      }
+    }
+    for(const match of content.matchAll(/@Component\s*\(\s*\{([^{}]*)\}\s*\)\s*(?:export\s+)?class\s+(\w+)/gs)){
+      web.components.push({name:match[2],kind:"Angular/Ionic",selector:(match[1].match(/selector\s*:\s*['"]([^'"]+)['"]/)||[])[1]||"",template:(match[1].match(/templateUrl\s*:\s*['"]([^'"]+)['"]/)||[])[1]||"",path:file.path,file:file.path,line:lineOf(file.content,offset+match.index)});
+      frameworks.add("Angular");
+    }
+    for(const match of content.matchAll(/\bprocess\.env\.([A-Z][A-Z0-9_]*)|\bimport\.meta\.env\.([A-Z][A-Z0-9_]*)/g)){
+      env.push({name:match[1]||match[2],file:file.path,line:lineOf(file.content,offset+match.index)});
+    }
+    for(const match of content.matchAll(/\bfetch\s*\(\s*['"`]([^'"`]+)['"`]([^)]{0,500})/gis)){
+      const method=(match[2].match(/method\s*:\s*['"](\w+)['"]/i)||[])[1]?.toUpperCase()||"GET";
+      const url=match[1].replace(/\$\{[^}]+\}/g,"{param}");
+      web.apiCalls.push({method,url,client:"fetch",file:file.path,line:lineOf(file.content,offset+match.index)});
+      addExternal(hostOf(url),`fetch ${method}`,url,file,lineOf(file.content,offset+match.index));
+    }
+    for(const match of content.matchAll(/\b(?:axios|http|api|client)\.(get|post|put|patch|delete|request)\s*\(\s*['"`]([^'"`]+)['"`]/gi)){
+      const method=match[1].toUpperCase(),url=match[2].replace(/\$\{[^}]+\}/g,"{param}");
+      web.apiCalls.push({method,url,client:"axios/http",file:file.path,line:lineOf(file.content,offset+match.index)});
+      addExternal(hostOf(url),`axios/http ${method}`,url,file,lineOf(file.content,offset+match.index));
+    }
+    for(const [pattern,mechanism] of [[/\bjwt\.(sign|verify|decode)\s*\(/g,"JWT"],[/\bpassport\.(use|authenticate)\s*\(/g,"Passport"],[/\bbcrypt\.(hash|compare)\s*\(/g,"bcrypt"],[/@UseGuards\s*\(([^)]*)\)/g,"NestJS Guard"],[/\b(?:authMiddleware|requireAuth|isAuthenticated|verifyToken)\b/g,"middleware de autenticação"],[/Authorization\s*:\s*['"`]\s*Bearer/g,"Bearer token"]]){
+      for(const match of content.matchAll(pattern)) auth.push({mechanism,detail:match[1]||mechanism,file:file.path,line:lineOf(file.content,offset+match.index)});
+    }
+    for(const match of content.matchAll(/throw\s+new\s+(HttpException|BadRequestException|UnauthorizedException|ForbiddenException|NotFoundException|ConflictException|Error)\s*\(([^)]*)\)/g)){
+      errors.push({kind:match[1],status:"",detail:"exceção",file:file.path,line:lineOf(file.content,offset+match.index)});
+    }
+    for(const match of content.matchAll(/\bres\.status\s*\(\s*(\d{3})\s*\)\s*\.(?:json|send)\s*\(/g)){
+      if(Number(match[1])>=400) errors.push({kind:"resposta de erro",status:match[1],detail:"resposta de erro",file:file.path,line:lineOf(file.content,offset+match.index)});
+    }
+    for(const match of content.matchAll(/\bcatch\s*\(\s*([A-Za-z_$][\w$]*)?\s*\)/g)){
+      errors.push({kind:match[1]||"catch",status:"",detail:"Tratamento de exceção",file:file.path,line:lineOf(file.content,offset+match.index)});
+    }
+    for(const match of content.matchAll(/\b(localStorage|sessionStorage)\.(getItem|setItem|removeItem)\s*\(\s*['"]([^'"]+)['"]/g)){
+      web.storage.push({storage:match[1],operation:match[2],key:match[3],file:file.path,line:lineOf(file.content,offset+match.index)});
+    }
+    for(const match of content.matchAll(/\.addEventListener\s*\(\s*['"]([\w-]+)['"]/g)){
+      web.interactions.push({event:match[1],kind:"addEventListener",selector:"",file:file.path,line:lineOf(file.content,offset+match.index)});
+    }
+    for(const match of content.matchAll(/\b(?:document\.)?(querySelectorAll|querySelector|getElementById)\s*\(\s*['"]([^'"]+)['"]/g)){
+      web.interactions.push({event:match[1],kind:"seleção DOM",selector:match[2],file:file.path,line:lineOf(file.content,offset+match.index)});
+    }
+    for(const match of content.matchAll(/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?["'`]?([\w.-]+)/gi)){
+      tables.push({name:match[1],file:file.path,line:lineOf(file.content,offset+match.index)});
+    }
+  }
+  function extractPackage(file){
+    try{
+      const data=JSON.parse(file.content);
+      ["dependencies","devDependencies","peerDependencies"].forEach(section=>{
+        Object.keys(data[section]||{}).forEach(pkg=>{
+          dependencies.add(pkg);
+          if(FRAMEWORK_PACKAGES[pkg]) frameworks.add(FRAMEWORK_PACKAGES[pkg]);
+        });
+      });
+      if(data.scripts) web.interactions.push({event:"scripts npm",kind:"package.json",selector:Object.keys(data.scripts).sort().slice(0,20).join(", "),file:file.path,line:1});
+    }catch{ warnings.push(`package.json inválido ou parcial: ${file.path}.`); }
+  }
+  function extractPrisma(file){
+    frameworks.add("Prisma");
+    for(const match of file.content.matchAll(/\bmodel\s+(\w+)\s*\{([^{}]*)\}/gs)){
+      tables.push({name:match[1],file:file.path,line:lineOf(file.content,match.index)});
+    }
+  }
+
 
   for(const file of files){
     for(const layer of layerFor(file.path,file.content)){
@@ -241,6 +477,19 @@ function extract(files, source){
         if(pkg && !pkg.startsWith("#")) dependencies.add(pkg);
       });
     }
+    const ext=extension(file.path);
+    if([".html",".htm"].includes(ext)){ extractHtml(file); continue; }
+    if([".css",".scss",".sass",".less"].includes(ext)){ extractCss(file); continue; }
+    if([".js",".mjs",".cjs",".jsx",".ts",".tsx",".mts",".cts"].includes(ext)){ extractScript(file); continue; }
+    if(ext===".vue"){
+      extractHtml(file);
+      for(const match of file.content.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) extractCss(file,match[1]);
+      web.components.push({name:file.path.split("/").pop().replace(/\.vue$/,""),kind:"Vue",path:file.path,file:file.path,line:1});
+      frameworks.add("Vue");
+      continue;
+    }
+    if(ext===".prisma"){ extractPrisma(file); continue; }
+    if(file.path.endsWith("package.json")){ extractPackage(file); continue; }
     if(!file.path.endsWith(".py")) continue;
     const content=file.content;
     if(/fastapi/.test(content)) frameworks.add("FastAPI");
@@ -308,28 +557,37 @@ function extract(files, source){
       errors.push({kind:match[1],status:"",detail:"Tratamento de exceção",file:file.path,line:lineOf(content,match.index)});
     }
   }
-  if(!endpoints.length) warnings.push("Nenhum endpoint FastAPI/Flask foi identificado.");
+  if(!endpoints.length) warnings.push(web.pages.length||web.components.length||web.apiCalls.length?"Nenhum endpoint de backend foi identificado; a interface e as chamadas do cliente foram documentadas.":"Nenhum endpoint de backend foi identificado.");
   return {
-    source,files:files.length,frameworks:[...frameworks],dependencies:[...dependencies].sort(),
+    source,files:files.length,languages,frameworks:[...frameworks].sort(),dependencies:[...dependencies].sort(),
     endpoints:unique(endpoints,item=>`${item.method} ${item.path} ${item.handler}`),
-    schemas:unique(schemas,item=>item.name),tables:unique(tables,item=>item.name),
+    schemas:unique(schemas,item=>`${item.name} ${item.kind}`),tables:unique(tables,item=>item.name),
     auth:unique(auth,item=>item.mechanism),external:unique(external,item=>`${item.service} ${item.operation}`),
     env:unique(env,item=>item.name),errors:unique(errors,item=>`${item.kind} ${item.status} ${item.detail}`),
     layers:[...layers.entries()].map(([name,paths])=>({name,files:[...new Set(paths)]})).sort((a,b)=>a.name.localeCompare(b.name)),
+    web:{
+      pages:unique(web.pages,item=>item.path),styles:unique(web.styles,item=>item.path),
+      components:unique(web.components,item=>`${item.name} ${item.kind} ${item.path}`),
+      apiCalls:unique(web.apiCalls,item=>`${item.method} ${item.url} ${item.client}`),
+      interactions:unique(web.interactions,item=>`${item.kind} ${item.event} ${item.selector}`),
+      storage:unique(web.storage,item=>`${item.storage} ${item.operation} ${item.key}`)
+    },
     warnings
   };
 }
 
 function markdown(analysis){
   const lines=[
-    `# Documentação da API — ${analysis.source.repository || "repositório analisado"}`,"",
+    `# Documentação do projeto e da API — ${analysis.source.repository || "repositório analisado"}`,"",
     "> Documento gerado por análise estática. Itens sem evidência são marcados como não identificados.","",
     "## Resumo da análise","",
     `- Fonte: ${analysis.source.url || "exemplo local"}`,
     `- Branch/commit: ${analysis.source.branch || "—"} / \`${analysis.source.commit || "—"}\``,
     `- Arquivos analisados: ${analysis.files}`,
+    `- Linguagens: ${Object.entries(analysis.languages||{}).map(([name,count])=>`${name} (${count})`).join(", ") || "não identificadas"}`,
     `- Frameworks: ${analysis.frameworks.join(", ") || "não identificados"}`,
-    `- Endpoints: ${analysis.endpoints.length}`,"",
+    `- Endpoints: ${analysis.endpoints.length}`,
+    `- Páginas/componentes: ${analysis.web.pages.length}/${analysis.web.components.length}`,"",
     "## Endpoints",""
   ];
   if(analysis.endpoints.length){
@@ -346,7 +604,7 @@ function markdown(analysis){
       }
       lines.push("",`Evidência: \`${item.file}:${item.line}\`.`,"");
     });
-  }else lines.push("Nenhum endpoint FastAPI/Flask foi identificado.","");
+  }else lines.push("Nenhum endpoint de backend foi identificado.","");
 
   lines.push("## Schemas","");
   if(analysis.schemas.length) analysis.schemas.forEach(schema=>{
@@ -356,7 +614,50 @@ function markdown(analysis){
       schema.fields.forEach(field=>lines.push(`| \`${field.name}\` | \`${field.type}\` | ${field.required?"sim":"não"} |`));
     }
     lines.push("",`Evidência: \`${schema.file}:${schema.line}\`.`,"");
-  }); else lines.push("Nenhum schema Pydantic foi identificado.","");
+  }); else lines.push("Nenhum schema ou modelo de entrada/saída foi identificado.","");
+
+
+  const web=analysis.web||{pages:[],styles:[],components:[],apiCalls:[],interactions:[],storage:[]};
+  lines.push("## Interface web (HTML, CSS, JavaScript e TypeScript)","");
+  if(web.pages.length){
+    lines.push("### Páginas HTML","","| Página | Título | Seções | Formulários | Links | Assets |","|---|---|---:|---:|---:|---:|");
+    web.pages.slice(0,40).forEach(page=>lines.push(`| \`${page.path}\` | ${page.title||"—"} | ${page.sections.length} | ${page.forms.length} | ${page.links.length} | ${page.assets.length} |`));
+    lines.push("");
+    web.pages.slice(0,20).forEach(page=>{
+      const headings=page.headings.map(item=>item.text).filter(Boolean);
+      if(headings.length) lines.push(`- \`${page.path}\` — títulos: ${headings.slice(0,12).join("; ")}.`);
+      page.forms.forEach(form=>{
+        const fields=form.fields.map(field=>`${field.name||field.id||field.tag} (${field.type})`).join(", ")||"sem campos identificados";
+        lines.push(`- Formulário \`${form.id||"sem id"}\` em \`${page.path}\`: ${form.method} \`${form.action||"mesma página"}\`; campos: ${fields}.`);
+      });
+    });
+    lines.push("");
+  }else lines.push("Nenhuma página HTML foi identificada.","");
+  if(web.styles.length){
+    lines.push("### Estilos CSS","","| Arquivo | Classes | Variáveis | Media queries | Animações | Recursos |","|---|---:|---:|---:|---:|---|");
+    web.styles.slice(0,40).forEach(style=>lines.push(`| \`${style.path}\` | ${style.classes.length} | ${style.variables.length} | ${style.media.length} | ${style.keyframes.length} | ${style.features.join(", ")||"—"} |`));
+    lines.push("");
+    const variables=web.styles.flatMap(style=>style.variables);
+    if(variables.length) lines.push("Variáveis CSS: "+variables.slice(0,40).map(item=>`\`${item.name}\``).join(", ")+".","");
+    const media=web.styles.flatMap(style=>style.media);
+    if(media.length) lines.push("Breakpoints/consultas de mídia: "+media.slice(0,30).map(item=>`\`${item.query}\``).join("; ")+".","");
+  }else lines.push("Nenhuma folha de estilos CSS foi identificada.","");
+  if(web.components.length){
+    lines.push("### Componentes","","| Componente | Tipo | Arquivo | Evidência |","|---|---|---|---|");
+    web.components.slice(0,60).forEach(component=>lines.push(`| \`${component.name}\` | ${component.kind} | \`${component.path}\` | \`${component.file}:${component.line}\` |`));
+    lines.push("");
+  }
+  if(web.apiCalls.length){
+    lines.push("### Chamadas feitas pelo cliente","","| Método | URL/caminho | Cliente | Evidência |","|---|---|---|---|");
+    web.apiCalls.slice(0,80).forEach(call=>lines.push(`| ${call.method} | \`${call.url}\` | ${call.client} | \`${call.file}:${call.line}\` |`));
+    lines.push("");
+  }
+  if(web.interactions.length||web.storage.length){
+    lines.push("### Interações e armazenamento no navegador","");
+    if(web.interactions.length) lines.push("- Eventos/seleções DOM identificados: "+[...new Set(web.interactions.map(item=>item.event))].slice(0,40).map(item=>`\`${item}\``).join(", ")+".");
+    if(web.storage.length) lines.push("- Armazenamento: "+web.storage.slice(0,40).map(item=>`${item.storage}.${item.operation} \`${item.key}\``).join("; ")+".");
+    lines.push("");
+  }
 
   lines.push("## Banco de dados","");
   lines.push(analysis.tables.length
@@ -400,7 +701,7 @@ function markdown(analysis){
 function openapi(analysis){
   const paths={}, schemas={};
   analysis.schemas.forEach(schema=>{
-    schemas[schema.name]={type:"object",properties:Object.fromEntries(schema.fields.map(field=>[field.name,{type:field.type==="int"?"integer":field.type==="bool"?"boolean":"string"}]))};
+    schemas[schema.name]={type:"object",properties:Object.fromEntries(schema.fields.map(field=>[field.name,{type:["int","integer"].includes(field.type)?"integer":["bool","boolean"].includes(field.type)?"boolean":field.type==="number"?"number":field.type.endsWith("[]")?"array":"string"}]))};
   });
   analysis.endpoints.forEach(endpoint=>{
     paths[endpoint.path] ||= {};
@@ -418,14 +719,30 @@ function render(analysis){
   state.openapi=openapi(analysis);
   state.source=analysis.source.url||"exemplo local";
   $("metricEndpoints").textContent=analysis.endpoints.length;
-  $("metricSchemas").textContent=analysis.schemas.length;
+  const interfaceItems=analysis.web.pages.length+analysis.web.components.length;
+  $("metricSchemas").textContent=Math.max(analysis.schemas.length,interfaceItems);
+  $("metricSchemasLabel").textContent=interfaceItems>analysis.schemas.length?"Páginas/componentes":"Schemas";
   $("metricLayers").textContent=analysis.layers.length;
   $("metricFiles").textContent=analysis.files;
-  $("endpointList").innerHTML=analysis.endpoints.length?analysis.endpoints.map(item=>`
-    <li class="endpoint"><span class="method ${item.method.toLowerCase()}">${item.method}</span>
-    <span><code>${item.path}</code><small>${item.handler} · ${item.file}:${item.line}</small></span></li>`).join("")
-    :"<li>Nenhum endpoint identificado.</li>";
-  $("layerList").innerHTML=analysis.layers.map(layer=>`<li class="layer"><span>${layer.name}</span><span>${layer.files.length} arquivo(s)</span></li>`).join("");
+  if(analysis.endpoints.length){
+    $("endpointLabel").textContent="Endpoints encontrados";
+    $("endpointList").innerHTML=analysis.endpoints.map(item=>`
+      <li class="endpoint"><span class="method ${escapeHtml(item.method.toLowerCase())}">${escapeHtml(item.method)}</span>
+      <span><code>${escapeHtml(item.path)}</code><small>${escapeHtml(item.handler)} · ${escapeHtml(item.file)}:${item.line}</small></span></li>`).join("");
+  }else if(analysis.web.apiCalls.length){
+    $("endpointLabel").textContent="Chamadas do cliente";
+    $("endpointList").innerHTML=analysis.web.apiCalls.slice(0,20).map(item=>`
+      <li class="endpoint"><span class="method ${escapeHtml(item.method.toLowerCase())}">${escapeHtml(item.method)}</span>
+      <span><code>${escapeHtml(item.url)}</code><small>${escapeHtml(item.client)} · ${escapeHtml(item.file)}:${item.line}</small></span></li>`).join("");
+  }else if(analysis.web.pages.length||analysis.web.components.length){
+    $("endpointLabel").textContent="Páginas e componentes";
+    const items=[...analysis.web.pages.map(item=>({name:item.title||item.path,detail:item.path})),...analysis.web.components.map(item=>({name:item.name,detail:`${item.kind} · ${item.path}`}))];
+    $("endpointList").innerHTML=items.slice(0,20).map(item=>`<li class="endpoint"><span class="method">WEB</span><span><code>${escapeHtml(item.name)}</code><small>${escapeHtml(item.detail)}</small></span></li>`).join("");
+  }else{
+    $("endpointLabel").textContent="Endpoints encontrados";
+    $("endpointList").innerHTML="<li>Nenhum endpoint identificado.</li>";
+  }
+  $("layerList").innerHTML=analysis.layers.map(layer=>`<li class="layer"><span>${escapeHtml(layer.name)}</span><span>${layer.files.length} arquivo(s)</span></li>`).join("");
   $("markdownPreview").textContent=state.markdown;
   $("docMeta").textContent=`${state.source} · API.md`;
 }
@@ -449,8 +766,26 @@ async function fetchJson(url){
   return response.json();
 }
 function relevant(path){
-  if(/(^|\/)(\.git|\.venv|venv|__pycache__|node_modules|dist|build)(\/|$)/.test(path)) return false;
-  return path.endsWith(".py") || /(^|\/)(requirements[^/]*\.txt|pyproject\.toml|Dockerfile|README\.md|\.env\.example)$/.test(path);
+  if(/(^|\/)(\.git|\.venv|venv|__pycache__|node_modules|dist|build|\.next|\.nuxt|\.angular|coverage|out)(\/|$)/.test(path)) return false;
+  if(/\.(min\.js|min\.css|map)$/.test(path)) return false;
+  return /\.(py|html|htm|css|scss|sass|less|js|mjs|cjs|jsx|ts|tsx|mts|cts|vue|prisma)$/.test(path)
+    || /(^|\/)(requirements[^/]*\.txt|pyproject\.toml|Dockerfile|README\.md|\.env\.example|package\.json|tsconfig\.json|jsconfig\.json|angular\.json|vite\.config\.[jt]s|next\.config\.(js|mjs|ts)|tailwind\.config\.[jt]s)$/.test(path);
+}
+function balancedCandidates(candidates,limit){
+  const groups={};
+  candidates.forEach(item=>{const language=languageFor(item.path);(groups[language]??=[]).push(item);});
+  Object.values(groups).forEach(items=>items.sort((a,b)=>a.path.split("/").length-b.path.split("/").length||a.path.localeCompare(b.path)));
+  const order=["Configuração","Python","HTML","CSS","JavaScript","TypeScript","Vue","Prisma","Outro"];
+  const selected=[];
+  while(selected.length<limit){
+    let progressed=false;
+    for(const language of order){
+      const items=groups[language]||[];
+      if(items.length){selected.push(items.shift());progressed=true;if(selected.length>=limit)break;}
+    }
+    if(!progressed)break;
+  }
+  return selected;
 }
 async function analyzeGitHub(){
   const button=$("analyzeButton"), status=$("status");
@@ -462,9 +797,9 @@ async function analyzeGitHub(){
     const branch=requestedBranch||metadata.default_branch||"main";
     const commit=await fetchJson(`https://api.github.com/repos/${owner}/${repo}/commits/${encodeURIComponent(branch)}`);
     const tree=await fetchJson(`https://api.github.com/repos/${owner}/${repo}/git/trees/${commit.sha}?recursive=1`);
-    const candidates=tree.tree.filter(item=>item.type==="blob"&&relevant(item.path)&&(item.size||0)<=250000)
-      .sort((a,b)=>(a.path.endsWith(".py")?0:1)-(b.path.endsWith(".py")?0:1)||a.path.localeCompare(b.path)).slice(0,100);
-    if(!candidates.length) throw new Error("Nenhum arquivo Python ou de configuração analisável foi encontrado.");
+    const allCandidates=tree.tree.filter(item=>item.type==="blob"&&relevant(item.path)&&(item.size||0)<=250000);
+    const candidates=balancedCandidates(allCandidates,100);
+    if(!candidates.length) throw new Error("Nenhum arquivo Python, HTML, CSS, JavaScript, TypeScript ou de configuração analisável foi encontrado.");
     status.textContent=`Lendo ${candidates.length} arquivos relevantes do commit ${commit.sha.slice(0,7)}…`;
     const files=[];
     for(const item of candidates){
@@ -474,7 +809,7 @@ async function analyzeGitHub(){
     const analysis=extract(files,{repository:repo,url:metadata.html_url,branch,commit:commit.sha});
     if(tree.truncated) analysis.warnings.push("A árvore do repositório foi truncada pelo GitHub; a análise pode ser parcial.");
     render(analysis);
-    status.textContent=`Análise concluída: ${analysis.endpoints.length} endpoints, ${analysis.schemas.length} schemas e ${analysis.layers.length} camadas identificadas.`;
+    status.textContent=`Análise concluída: ${analysis.endpoints.length} endpoints, ${analysis.web.pages.length} páginas, ${analysis.web.components.length} componentes, ${analysis.schemas.length} schemas e ${analysis.layers.length} camadas identificadas.`;
   }catch(error){
     status.className="status error";
     status.textContent=(error instanceof TypeError?"Não foi possível acessar a API do GitHub agora.":error.message)+" O exemplo local continua disponível abaixo.";
@@ -488,8 +823,9 @@ function download(name,content,type){
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-render(extract([{path:"main.py",content:SAMPLE_CODE}],{repository:"sample_api",url:"exemplo local"}));
+render(extract(SAMPLE_FILES,{repository:"sample_web_api",url:"exemplo local"}));
 $("analyzeButton").addEventListener("click",analyzeGitHub);
+document.querySelectorAll("[data-repo]").forEach(button=>button.addEventListener("click",()=>{$("repoInput").value=button.dataset.repo;analyzeGitHub();}));
 $("repoInput").addEventListener("keydown",event=>{if(event.key==="Enter") analyzeGitHub();});
 $("downloadMd").addEventListener("click",()=>download("API.md",state.markdown,"text/markdown"));
 $("downloadOpenApi").addEventListener("click",()=>download("openapi.json",JSON.stringify(state.openapi,null,2),"application/json"));

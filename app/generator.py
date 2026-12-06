@@ -26,11 +26,11 @@ def _schema_type(type_name: str) -> dict[str, Any]:
     lower = type_name.lower()
     if lower in {"int", "integer"}:
         return {"type": "integer"}
-    if lower in {"float", "decimal"}:
+    if lower in {"float", "decimal", "number"}:
         return {"type": "number"}
     if lower in {"bool", "boolean"}:
         return {"type": "boolean"}
-    if lower.startswith(("list", "sequence")):
+    if lower.startswith(("list", "sequence", "array")) or lower.endswith("[]"):
         return {"type": "array", "items": {}}
     if lower.startswith(("dict", "mapping")):
         return {"type": "object"}
@@ -133,6 +133,10 @@ def _llm_summary(analysis: Analysis) -> str | None:
              "evidence": f"{item.evidence.file}:{item.evidence.line}" if item.evidence else ""}
             for item in analysis.endpoints[:80]
         ],
+        "languages": getattr(analysis, "languages", {}),
+        "web": {
+            key: value[:30] for key, value in getattr(analysis, "web", {}).items()
+        },
         "layers": analysis.layers,
         "database": analysis.database,
         "authentication": analysis.authentication,
@@ -173,7 +177,7 @@ def _llm_summary(analysis: Analysis) -> str | None:
 def generate_markdown(analysis: Analysis, *, use_llm: bool = False) -> str:
     source = analysis.source
     title = source.get("repository") or "Repositório analisado"
-    lines: list[str] = [f"# Documentação da API — {title}", ""]
+    lines: list[str] = [f"# Documentação do projeto e da API — {title}", ""]
     if source.get("description"):
         lines.extend([str(source["description"]), ""])
     lines.extend([
@@ -184,10 +188,12 @@ def generate_markdown(analysis: Analysis, *, use_llm: bool = False) -> str:
         "",
         f"- Fonte: {source.get('url') or 'não identificada'}",
         f"- Branch/commit: {source.get('branch') or '—'} / `{source.get('commit_sha') or '—'}`",
-        f"- Arquivos analisados: {analysis.files_analyzed} ({analysis.python_files} Python)",
+        f"- Arquivos analisados: {analysis.files_analyzed}",
+        "- Linguagens: " + (", ".join(f"{name} ({count})" for name, count in getattr(analysis, "languages", {}).items()) or "não identificadas"),
         f"- Frameworks identificados: {', '.join(analysis.frameworks) or 'não identificados'}",
         f"- Endpoints identificados: {len(analysis.endpoints)}",
         f"- Schemas identificados: {len(analysis.schemas)}",
+        f"- Páginas/componentes de interface: {len(getattr(analysis, 'web', {}).get('pages', []))}/{len(getattr(analysis, 'web', {}).get('components', []))}",
         "",
     ])
     llm_text = _llm_summary(analysis) if use_llm else None
@@ -231,7 +237,7 @@ def generate_markdown(analysis: Analysis, *, use_llm: bool = False) -> str:
                 lines.extend(["", f"Evidência: `{endpoint.evidence.file}:{endpoint.evidence.line}`."])
             lines.append("")
     else:
-        lines.extend(["Nenhum endpoint FastAPI/Flask foi identificado.", ""])
+        lines.extend(["Nenhum endpoint de backend foi identificado.", ""])
 
     lines.extend(["## Schemas e modelos de entrada/saída", ""])
     if analysis.schemas:
@@ -246,7 +252,89 @@ def generate_markdown(analysis: Analysis, *, use_llm: bool = False) -> str:
                     )
             lines.extend(["", f"Evidência: {_evidence(schema.get('evidence'))}.", ""])
     else:
-        lines.extend(["Nenhum schema Pydantic/dataclass foi identificado.", ""])
+        lines.extend(["Nenhum schema ou modelo de entrada/saída foi identificado.", ""])
+
+
+    web = getattr(analysis, "web", {}) or {}
+    lines.extend(["## Interface web (HTML, CSS, JavaScript e TypeScript)", ""])
+    pages = web.get("pages") or []
+    styles = web.get("styles") or []
+    components = web.get("components") or []
+    api_calls = web.get("api_calls") or []
+    interactions = web.get("interactions") or []
+    storage = web.get("storage") or []
+    if pages:
+        lines.extend(["### Páginas HTML", "", "| Página | Título | Seções | Formulários | Links | Assets |", "|---|---|---:|---:|---:|---:|"])
+        for page in pages[:40]:
+            lines.append(
+                f"| `{_cell(page.get('path'))}` | {_cell(page.get('title'))} | "
+                f"{len(page.get('sections') or [])} | {len(page.get('forms') or [])} | "
+                f"{len(page.get('links') or [])} | {len(page.get('assets') or [])} |"
+            )
+        lines.append("")
+        for page in pages[:20]:
+            headings = [item.get("text") for item in page.get("headings") or [] if item.get("text")]
+            if headings:
+                lines.append(f"- `{page.get('path')}` — títulos: " + "; ".join(_cell(item) for item in headings[:12]) + ".")
+            for form in page.get("forms") or []:
+                fields = ", ".join(
+                    f"{field.get('name') or field.get('id') or field.get('tag')} ({field.get('type')})"
+                    for field in form.get("fields") or []
+                ) or "sem campos identificados"
+                lines.append(
+                    f"- Formulário `{form.get('id') or 'sem id'}` em `{page.get('path')}`: "
+                    f"{form.get('method')} `{form.get('action') or 'mesma página'}`; campos: {fields}."
+                )
+        lines.append("")
+    else:
+        lines.extend(["Nenhuma página HTML foi identificada.", ""])
+
+    if styles:
+        lines.extend(["### Estilos CSS", "", "| Arquivo | Classes | Variáveis | Media queries | Animações | Recursos |", "|---|---:|---:|---:|---:|---|"])
+        for style in styles[:40]:
+            lines.append(
+                f"| `{_cell(style.get('path'))}` | {len(style.get('classes') or [])} | "
+                f"{len(style.get('variables') or [])} | {len(style.get('media_queries') or [])} | "
+                f"{len(style.get('keyframes') or [])} | {_cell(', '.join(style.get('features') or []))} |"
+            )
+        lines.append("")
+        variables = [item for style in styles for item in style.get("variables") or []]
+        if variables:
+            lines.append("Variáveis CSS: " + ", ".join(f"`{item.get('name')}`" for item in variables[:40]) + ".")
+            lines.append("")
+        media = [item for style in styles for item in style.get("media_queries") or []]
+        if media:
+            lines.append("Breakpoints/consultas de mídia: " + "; ".join(f"`{_cell(item.get('query'))}`" for item in media[:30]) + ".")
+            lines.append("")
+    else:
+        lines.extend(["Nenhuma folha de estilos CSS foi identificada.", ""])
+
+    if components:
+        lines.extend(["### Componentes", "", "| Componente | Tipo | Arquivo | Evidência |", "|---|---|---|---|"])
+        for component in components[:60]:
+            lines.append(
+                f"| `{_cell(component.get('name'))}` | {_cell(component.get('kind'))} | "
+                f"`{_cell(component.get('path'))}` | {_evidence(component.get('evidence'))} |"
+            )
+        lines.append("")
+    if api_calls:
+        lines.extend(["### Chamadas feitas pelo cliente", "", "| Método | URL/caminho | Cliente | Evidência |", "|---|---|---|---|"])
+        for call in api_calls[:80]:
+            lines.append(
+                f"| {_cell(call.get('method'))} | `{_cell(call.get('url'))}` | "
+                f"{_cell(call.get('client'))} | {_evidence(call.get('evidence'))} |"
+            )
+        lines.append("")
+    if interactions or storage:
+        lines.extend(["### Interações e armazenamento no navegador", ""])
+        if interactions:
+            events = sorted({str(item.get("event")) for item in interactions if item.get("event")})
+            lines.append("- Eventos/seleções DOM identificados: " + ", ".join(f"`{item}`" for item in events[:40]) + ".")
+        if storage:
+            lines.append("- Armazenamento: " + "; ".join(
+                f"{item.get('storage')}.{item.get('operation')} `{item.get('key')}`" for item in storage[:40]
+            ) + ".")
+        lines.append("")
 
     lines.extend(["## Banco de dados", ""])
     technologies = analysis.database.get("technologies") or []
@@ -373,7 +461,7 @@ def generate_markdown(analysis: Analysis, *, use_llm: bool = False) -> str:
         "",
         (
             "As camadas prováveis são: " + ", ".join(layer["name"] for layer in analysis.layers) + ". "
-            "A classificação usa caminhos, imports e responsabilidades observadas; o motivo original da estrutura não pode ser confirmado apenas pelo código."
+            "A classificação usa linguagens, caminhos, imports e responsabilidades observadas; o motivo original da estrutura não pode ser confirmado apenas pelo código."
             if analysis.layers else
             "Não foi possível classificar as camadas do projeto."
         ),
@@ -383,7 +471,7 @@ def generate_markdown(analysis: Analysis, *, use_llm: bool = False) -> str:
         (
             "A síntese inicial foi gerada por LLM somente a partir das evidências extraídas; os fatos estruturais vieram da análise estática."
             if llm_text else
-            "Nesta execução, a documentação foi gerada deterministicamente a partir da análise estática, sem chamada a LLM."
+            "Nesta execução, a documentação foi gerada deterministicamente a partir da análise estática de Python, HTML, CSS, JavaScript e TypeScript, sem chamada a LLM."
         ),
         "",
     ])
@@ -397,6 +485,7 @@ def generate_markdown(analysis: Analysis, *, use_llm: bool = False) -> str:
         "",
         f"- Endpoints: {analysis.confidence.get('endpoints')}",
         f"- Schemas e modelos: {analysis.confidence.get('schemas_e_modelos')}",
+        f"- Interface web: {analysis.confidence.get('interface_web')}",
         f"- Camadas: {analysis.confidence.get('camadas')}",
         f"- Arquivos Python interpretados: {analysis.confidence.get('arquivos_python_interpretados')}",
         "",

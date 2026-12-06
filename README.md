@@ -51,8 +51,7 @@ preenchidos por suposição.
 Ao analisar `math4ez/assistente-suporte-rag`, o MVP identificou:
 
 - 9 endpoints FastAPI;
-- 11 schemas/modelos;
-- 7 camadas prováveis;
+- schemas/modelos e camadas prováveis com evidências;
 - tabelas `interactions`, `feedback`, `uploaded_documents` e
   `uploaded_chunks`;
 - integrações com `learn.microsoft.com` e `api.openai.com`;

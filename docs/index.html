@@ -602,7 +602,7 @@ function languageFor(path){
   if([".ts",".tsx",".mts",".cts"].includes(ext)) return "TypeScript";
   if(ext===".vue") return "Vue";
   if(ext===".prisma") return "Prisma";
-  if(["package.json","tsconfig.json","jsconfig.json","angular.json","README.md","Dockerfile","pom.xml","build.gradle","build.gradle.kts","appsettings.json","application.properties","application.yml","application.yaml"].includes(name)||/requirements.*\.txt$/.test(name)||ext===".csproj") return "Configuração";
+  if(["package.json","tsconfig.json","jsconfig.json","angular.json","README.md","Dockerfile","pom.xml","build.gradle","build.gradle.kts","gradle.properties","settings.gradle","settings.gradle.kts","application.properties","application.yml","application.yaml"].includes(name)||/^appsettings(\.[^.]+)?\.json$/.test(name)||/requirements.*\.txt$/.test(name)||ext===".csproj") return "Configuração";
   return "Outro";
 }
 function escapeHtml(value){
@@ -1382,7 +1382,15 @@ function relevant(path){
 function balancedCandidates(candidates,limit){
   const groups={};
   candidates.forEach(item=>{const language=languageFor(item.path);(groups[language]??=[]).push(item);});
-  Object.values(groups).forEach(items=>items.sort((a,b)=>a.path.split("/").length-b.path.split("/").length||a.path.localeCompare(b.path)));
+  const priority=item=>{
+    const path=item.path.toLowerCase(); let score=0;
+    if(/controller|endpoint|\/api\/|program\.cs|startup\.cs|main\.py|app\.py/.test(path))score-=50;
+    if(/service|repository|dbcontext|entity|dto|request|response|schema|model/.test(path))score-=25;
+    if(/pom\.xml|\.csproj|appsettings|application\.|package\.json|requirements/.test(path))score-=20;
+    if(/\/test|tests\/|migration|wwwroot|vendor|generated/.test(path))score+=40;
+    return score;
+  };
+  Object.values(groups).forEach(items=>items.sort((a,b)=>priority(a)-priority(b)||a.path.split("/").length-b.path.split("/").length||a.path.localeCompare(b.path)));
   const order=["Configuração","Python","Java","C#","HTML","CSS","JavaScript","TypeScript","Vue","Prisma","Outro"];
   const selected=[];
   while(selected.length<limit){

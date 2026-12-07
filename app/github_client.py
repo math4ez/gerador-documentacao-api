@@ -45,8 +45,21 @@ def _balanced_candidates(candidates: list[dict[str, Any]], limit: int) -> list[d
     groups: dict[str, list[dict[str, Any]]] = {}
     for item in candidates:
         groups.setdefault(language_for_path(item["path"]), []).append(item)
+    def priority(item: dict[str, Any]) -> tuple[int, int, str]:
+        path = item["path"].lower()
+        score = 0
+        if any(token in path for token in ("controller", "endpoint", "/api/", "program.cs", "startup.cs", "main.py", "app.py")):
+            score -= 50
+        if any(token in path for token in ("service", "repository", "dbcontext", "entity", "dto", "request", "response", "schema", "model")):
+            score -= 25
+        if any(token in path for token in ("pom.xml", ".csproj", "appsettings", "application.", "package.json", "requirements")):
+            score -= 20
+        if any(token in path for token in ("/test", "tests/", "migration", "wwwroot", "vendor", "generated")):
+            score += 40
+        return score, item["path"].count("/"), item["path"]
+
     for items in groups.values():
-        items.sort(key=lambda item: (item["path"].count("/"), item["path"]))
+        items.sort(key=priority)
     order = ["Configuração", "Python", "Java", "C#", "HTML", "CSS", "JavaScript", "TypeScript", "Vue", "Prisma", "Outro"]
     selected: list[dict[str, Any]] = []
     while len(selected) < limit:

@@ -1,13 +1,14 @@
 # Gerador inteligente de documentação de APIs
 
-Ferramenta que lê um repositório público do GitHub com Python, HTML, CSS,
-JavaScript ou TypeScript, extrai evidências do código sem executá-lo e gera
+Ferramenta que lê um repositório público do GitHub com Python, Java, C#, HTML,
+CSS, JavaScript ou TypeScript, extrai evidências do código sem executá-lo e gera
 documentação em Markdown e um rascunho OpenAPI.
 
-O extrator identifica endpoints FastAPI, Flask, Express, Fastify, NestJS e
-Next.js; páginas HTML, formulários, links e assets; variáveis, classes,
-breakpoints e animações CSS; componentes React, Angular/Ionic e Vue; chamadas
-`fetch`/Axios; schemas Pydantic, TypeScript e Zod; tabelas e modelos de
+O extrator identifica endpoints FastAPI, Flask, Spring MVC, JAX-RS,
+ASP.NET Core, Express, Fastify, NestJS e Next.js; classes e tipos Java/C#;
+páginas HTML, formulários, links e assets; variáveis, classes, breakpoints e
+animações CSS; componentes React, Angular/Ionic e Vue; chamadas `fetch`/Axios;
+schemas Pydantic, Java/C#, TypeScript e Zod; tabelas e modelos de
 persistência; autenticação; integrações; variáveis de ambiente; erros;
 dependências e camadas prováveis. Cada fato importante aponta para o arquivo
 e a linha de origem.
@@ -24,7 +25,7 @@ endpoints, campos e regras que não existem.
 
 Este projeto separa as responsabilidades:
 
-1. **Code extractor determinístico** coleta fatos com AST em Python e parsers/regras auditáveis em HTML, CSS, JavaScript e TypeScript.
+1. **Code extractor determinístico** coleta fatos com AST em Python e parsers/regras auditáveis em Java, C#, HTML, CSS, JavaScript e TypeScript.
 2. **Gerador** transforma as evidências em Markdown e OpenAPI.
 3. **LLM opcional** apenas sintetiza as evidências já extraídas.
 
@@ -39,6 +40,18 @@ preenchidos por suposição.
   `Blueprint` e `include_router`.
 - Identifica rotas Express, Fastify, NestJS e Next.js, inclusive prefixos
   simples de routers e controllers.
+- Identifica Java/Spring: `@RestController`, `@RequestMapping`,
+  `@GetMapping`/`@PostMapping` e demais mapeamentos, parâmetros
+  `@PathVariable`, `@RequestParam`, `@RequestBody` e `@RequestHeader`,
+  records/DTOs, entidades JPA, repositórios Spring Data, segurança com
+  `@PreAuthorize`, Feign, `RestTemplate`, `WebClient`, Maven e Gradle.
+- Identifica C#/ASP.NET Core: `[ApiController]`, `[Route]`,
+  `[HttpGet]`/`[HttpPost]` e demais atributos, Minimal APIs com
+  `MapGet`/`MapPost`, parâmetros `[FromRoute]`, `[FromQuery]`, `[FromBody]` e
+  `[FromHeader]`, records/DTOs, `DbContext`/`DbSet` do Entity Framework Core,
+  `[Authorize]`, `HttpClient`, `appsettings.json` e dependências `.csproj`.
+- Documenta classes e tipos Java/C# por papel provável — controller, service,
+  repository, entity, DTO, DbContext — com campos, métodos e evidências.
 - Documenta páginas HTML: título, idioma, metadados, títulos, seções,
   formulários e campos, links, assets, IDs, classes e atributos de
   acessibilidade.
@@ -47,13 +60,13 @@ preenchidos por suposição.
 - Identifica componentes React, Angular/Ionic e Vue, eventos DOM, seleção de
   elementos e uso de `localStorage`/`sessionStorage`.
 - Extrai parâmetros, status de sucesso, modelos de resposta e dependências.
-- Extrai schemas Pydantic, dataclasses, interfaces/tipos TypeScript e Zod.
-- Identifica tabelas SQL, modelos ORM, Prisma, TypeORM, Mongoose e Sequelize.
-- Detecta esquemas comuns de autenticação, JWT, Passport, bcrypt, guards e
-  dependências de segurança.
+- Extrai schemas Pydantic, dataclasses, records/DTOs Java e C#, interfaces/tipos TypeScript e Zod.
+- Identifica tabelas SQL, entidades JPA, DbSets do EF Core, modelos ORM, Prisma, TypeORM, Mongoose e Sequelize.
+- Detecta esquemas comuns de autenticação, JWT, Passport, bcrypt, guards,
+  Spring Security, `[Authorize]` e dependências de segurança.
 - Detecta chamadas `fetch`/Axios, integrações externas e variáveis de
-  ambiente referenciadas em Python, JavaScript e TypeScript.
-- Registra `HTTPException`, exceções HTTP, respostas de erro e blocos de
+  ambiente/configuração referenciadas em Python, Java, C#, JavaScript e TypeScript, sem reproduzir valores.
+- Registra `HTTPException`, exceções Java/C#, respostas de erro e blocos de
   tratamento.
 - Classifica camadas prováveis: API, serviços, persistência, autenticação,
   integrações, schemas, interface, testes e configuração.
@@ -84,6 +97,12 @@ A expansão web também foi testada em repositórios reais do autor:
 - `math4ez/ifoot`: 12 páginas HTML, 13 arquivos CSS, 60 arquivos TypeScript e
   11 componentes Angular/Ionic identificados.
 
+O exemplo local `examples/sample_java_csharp` cobre uma API Spring MVC e uma
+API ASP.NET Core equivalentes: 4 endpoints, records/DTOs nas duas linguagens,
+entidade JPA, `DbSet` do EF Core, autenticação declarada, chamada externa e
+dependências Maven/NuGet. Ele é um exemplo controlado para testes, não uma
+medição de acurácia em repositórios reais.
+
 ## Como rodar a CLI
 
 ```bash
@@ -100,6 +119,7 @@ Para analisar um diretório local:
 ```bash
 python cli.py examples/sample_api --local --output documentacao-gerada
 python cli.py examples/sample_web --local --output documentacao-web
+python cli.py examples/sample_java_csharp --local --output documentacao-java-csharp
 ```
 
 A saída contém:
@@ -204,7 +224,8 @@ sinalizados sem reproduzir o valor.
 ### 5. Como foi estruturado o projeto e por quê?
 
 `app/extractor.py` concentra a análise AST de Python e a classificação de
-camadas; `app/web_extractor.py` concentra HTML, CSS, JavaScript e TypeScript;
+camadas; `app/enterprise_extractor.py` concentra Java/Spring e C#/ASP.NET;
+`app/web_extractor.py` concentra HTML, CSS, JavaScript e TypeScript;
 `app/github_client.py` isola GitHub e leitura local; `app/generator.py` gera
 Markdown, OpenAPI e a síntese opcional; `app/database.py` persiste análises;
 `app/service.py` orquestra o fluxo; e `app/main.py` expõe a API. CLI,
@@ -227,6 +248,7 @@ inventar comportamento. A demo pública não chama LLM e não expõe chave algum
 app/
   database.py       cache e histórico em SQLite
   extractor.py      análise AST de Python e classificação de camadas
+  enterprise_extractor.py  Java/Spring e C#/ASP.NET
   web_extractor.py  HTML, CSS, JavaScript e TypeScript
   generator.py      Markdown, OpenAPI e síntese opcional
   github_client.py  leitura limitada do GitHub e de diretórios locais
@@ -240,6 +262,7 @@ docs/
 examples/
   sample_api/       exemplo FastAPI
   sample_web/       exemplo HTML, CSS e TypeScript/Express
+  sample_java_csharp/  exemplo Spring MVC e ASP.NET Core
 tests/
 Dockerfile
 ```
@@ -250,32 +273,37 @@ Dockerfile
 python -m unittest discover -s tests -v
 ```
 
-Os 8 testes cobrem rotas Python e Express com prefixos, HTML, CSS,
-TypeScript, React, NestJS, schemas, tabela SQL, autenticação, integração
+Os 9 testes cobrem rotas Python e Express com prefixos, Java/Spring,
+C#/ASP.NET Core, HTML, CSS, TypeScript, React, NestJS, schemas, tabela SQL,
+autenticação, integração
 externa, variável de ambiente, erro HTTP, geração de Markdown/OpenAPI, análise
 parcial com sintaxe inválida, persistência e API.
 
 ## Limitações e próximos passos
 
-- O suporte atual cobre Python, HTML, CSS, JavaScript e TypeScript, com foco
-  em FastAPI, Flask, Express, Fastify, NestJS, Next.js, React, Angular/Ionic
-  e Vue. Outros frameworks podem ser documentados parcialmente.
+- O suporte atual cobre Python, Java, C#, HTML, CSS, JavaScript e TypeScript,
+  com foco em FastAPI, Flask, Spring MVC, JAX-RS, ASP.NET Core, Express,
+  Fastify, NestJS, Next.js, React, Angular/Ionic e Vue. Outros frameworks
+  podem ser documentados parcialmente.
+- Em Java/C#, a análise é estática por anotações, atributos e assinaturas;
+  ela não compila o projeto nem resolve todos os tipos, generics complexos,
+  herança entre módulos ou rotas registradas dinamicamente.
 - Rotas e componentes gerados dinamicamente podem não ser identificados por
   análise estática.
 - Prefixos de routers importados de outros módulos nem sempre podem ser
   resolvidos sem uma análise de grafo mais completa.
 - A demo limita a leitura a 100 arquivos e a versão Python a 160, intercalando
-  as linguagens para não esconder HTML/CSS/JS/TS em repositórios grandes.
+  as linguagens para não esconder Java, C# ou HTML/CSS/JS/TS em repositórios grandes.
 - A classificação de camadas é provável, não uma verdade arquitetural absoluta.
 - O OpenAPI gerado é um rascunho e precisa de revisão antes de virar contrato.
 - Repositórios privados exigem autorização adequada do GitHub.
-- Próximos passos naturais: Java/Spring, C#/ASP.NET, GitHub App, comparação
-  entre commits, comentários em pull requests e fila assíncrona.
+- Próximos passos naturais: GitHub App, comparação entre commits, comentários
+  em pull requests, fila assíncrona e resolução de tipos entre módulos.
 
 ## Tecnologias
 
 Python, AST, FastAPI, Pydantic, SQLite, Streamlit, GitHub REST API, Markdown,
-OpenAPI, HTML, CSS, JavaScript e TypeScript.
+OpenAPI, Java, Spring, C#, ASP.NET Core, HTML, CSS, JavaScript e TypeScript.
 
 ## Autor
 

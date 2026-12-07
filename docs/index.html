@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Gerador inteligente de documentação: lê repositórios Python, HTML, CSS, JavaScript e TypeScript do GitHub, extrai evidências e gera Markdown e OpenAPI.">
+  <meta name="description" content="Gerador inteligente de documentação: lê repositórios Python, Java, C#, HTML, CSS, JavaScript e TypeScript do GitHub, extrai evidências e gera Markdown e OpenAPI.">
   <title>DocGen — Gerador inteligente de documentação</title>
   <style>
     :root{
@@ -424,7 +424,7 @@
           <h1>Do repositório para uma <span class="gradient">documentação confiável.</span></h1>
           <p class="lead">Analise projetos públicos sem executar o código. O DocGen identifica endpoints, páginas, componentes, estilos, schemas, integrações e camadas prováveis — sempre com evidências de arquivo e linha.</p>
           <div class="language-pills" aria-label="Linguagens suportadas">
-            <span>Python</span><span>HTML</span><span>CSS</span><span>JavaScript</span><span>TypeScript</span>
+            <span>Python</span><span>Java</span><span>C#</span><span>HTML</span><span>CSS</span><span>JavaScript</span><span>TypeScript</span>
           </div>
           <div class="hero-proof" aria-label="Características">
             <span><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 10.5 3.5 3.5L16 5.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Sem executar o código</span>
@@ -468,7 +468,7 @@
               <h2>Analisar repositório</h2>
               <p>Escolha um projeto público do GitHub.</p>
             </div>
-            <span class="scope-badge">Python + web</span>
+            <span class="scope-badge">Python · Java · C# · web</span>
           </div>
           <div class="panel-body">
             <label for="repoInput">URL ou owner/repositório</label>
@@ -476,10 +476,12 @@
               <input id="repoInput" value="math4ez/assistente-suporte-rag" autocomplete="off" spellcheck="false">
               <button class="primary" id="analyzeButton" type="button">Analisar</button>
             </div>
-            <p class="hint">Suporte a FastAPI, Flask, Express, Fastify, NestJS, Next.js, React, Angular, Vue, HTML e CSS. Repositórios privados exigem a versão Python com autorização do GitHub.</p>
+            <p class="hint">Suporte a FastAPI, Flask, Spring Boot, ASP.NET Core, Express, Fastify, NestJS, Next.js, React, Angular, Vue, HTML e CSS. Repositórios privados exigem a versão Python com autorização do GitHub.</p>
             <div class="examples" aria-label="Exemplos de repositórios">
               <button class="example-button" type="button" data-repo="math4ez/assistente-suporte-rag">Exemplo Python/API</button>
               <button class="example-button" type="button" data-repo="math4ez/Portfolio-PRINCIPAL">Exemplo HTML/CSS/JS</button>
+              <button class="example-button" type="button" data-repo="spring-projects/spring-petclinic">Exemplo Java/Spring</button>
+              <button class="example-button" type="button" data-repo="dotnet-architecture/eShopOnWeb">Exemplo C#/ASP.NET</button>
             </div>
             <div class="status" id="status" role="status" aria-live="polite">Exemplo local carregado. Preparando análise do GitHub…</div>
 
@@ -578,6 +580,8 @@ const SAMPLE_FILES = [
   {path:"index.html",content:`<!doctype html><html lang="pt-BR"><head><title>Pedidos Web</title><link rel="stylesheet" href="styles.css"></head><body><main><section id="pedidos"><h1>Pedidos</h1><form id="order-form" action="/api/orders" method="post"><input name="customer" required><button>Enviar</button></form></section></main><script src="src/client.ts"><\/script></body></html>`},
   {path:"styles.css",content:`:root{--brand:#14532d}.panel{display:grid;animation:fade 200ms}@keyframes fade{from{opacity:0}to{opacity:1}}@media(max-width:640px){.panel{padding:1rem}}`},
   {path:"src/client.ts",content:`const form=document.querySelector("#order-form");form?.addEventListener("submit",async event=>{event.preventDefault();localStorage.getItem("access_token");await fetch("/api/orders",{method:"POST"});});`},
+  {path:"java/OrderController.java",content:`package com.example.orders;\nimport org.springframework.web.bind.annotation.*;\nimport org.springframework.security.access.prepost.PreAuthorize;\n@RestController @RequestMapping("/api/orders") public class OrderController { @PostMapping @PreAuthorize("isAuthenticated()") public OrderResponse create(@RequestBody OrderRequest request){ if(request.quantity()<=0) throw new IllegalArgumentException("Quantidade inválida"); return new OrderResponse(1L,"created"); } @GetMapping("/{id}") public OrderResponse find(@PathVariable Long id){ return new OrderResponse(id,"created"); } }\nrecord OrderRequest(Long customerId,String item,int quantity){}\nrecord OrderResponse(Long id,String status){}`},
+  {path:"csharp/OrdersController.cs",content:`using Microsoft.AspNetCore.Authorization;\nusing Microsoft.AspNetCore.Mvc;\nusing Microsoft.EntityFrameworkCore;\nnamespace Orders.Api;\n[ApiController][Route("api/[controller]")] public class OrdersController : ControllerBase { [HttpPost][Authorize] public ActionResult<OrderResponse> Create([FromBody] OrderRequest request){ if(request.Quantity<=0) throw new ArgumentException("Quantidade inválida"); return Ok(new OrderResponse(1,"created")); } [HttpGet("{id}")] public ActionResult<OrderResponse> Find([FromRoute] long id)=>Ok(new OrderResponse(id,"created")); }\npublic record OrderRequest(long CustomerId,string Item,int Quantity);\npublic record OrderResponse(long Id,string Status);\npublic class OrdersDbContext : DbContext { public DbSet<OrderResponse> Orders { get; set; } }`},
   {path:"package.json",content:JSON.stringify({dependencies:{express:"^4.19.2",react:"^18.3.1",zod:"^3.23.8"},devDependencies:{typescript:"^5.5.0"}})}
 ];
 const FRAMEWORK_PACKAGES = {
@@ -590,13 +594,15 @@ function extension(path){ const match=path.toLowerCase().match(/(\.[a-z0-9]+)$/)
 function languageFor(path){
   const ext=extension(path), name=path.split("/").pop();
   if(ext===".py") return "Python";
+  if(ext===".java") return "Java";
+  if(ext===".cs") return "C#";
   if([".html",".htm"].includes(ext)) return "HTML";
   if([".css",".scss",".sass",".less"].includes(ext)) return "CSS";
   if([".js",".mjs",".cjs",".jsx"].includes(ext)) return "JavaScript";
   if([".ts",".tsx",".mts",".cts"].includes(ext)) return "TypeScript";
   if(ext===".vue") return "Vue";
   if(ext===".prisma") return "Prisma";
-  if(["package.json","tsconfig.json","jsconfig.json","angular.json","README.md","Dockerfile"].includes(name)||/requirements.*\.txt$/.test(name)) return "Configuração";
+  if(["package.json","tsconfig.json","jsconfig.json","angular.json","README.md","Dockerfile","pom.xml","build.gradle","build.gradle.kts","appsettings.json","application.properties","application.yml","application.yaml"].includes(name)||/requirements.*\.txt$/.test(name)||ext===".csproj") return "Configuração";
   return "Outro";
 }
 function escapeHtml(value){
@@ -627,15 +633,15 @@ function layerFor(path, content){
   const parts=lower.split(/[\/._-]+/);
   const has=words=>words.some(word=>parts.includes(word));
   if(lower.endsWith("readme.md")) return ["Configuração"];
-  if(has(["api","routes","router","controllers","controller"]) || /from fastapi|from flask|from ["']express["']|from ["']fastify["']|@Controller\s*\(/.test(content) || (ext===".py"&&has(["main"]))) layers.push("API e rotas");
-  if(has(["service","services","domain","usecase","assistant","retrieval","knowledge","embeddings","uploads"])) layers.push("Serviços e regras de negócio");
-  if(has(["database","repository","models","model","entities","entity","storage","db","prisma"]) || /sqlalchemy|sqlite3|pymongo|redis|typeorm|mongoose|sequelize|PrismaClient/.test(content)) layers.push("Persistência e banco de dados");
-  if(has(["auth","security","permission","guard","guards"]) || /HTTPBearer|OAuth2|login_required|jwt|passport|bcrypt|@UseGuards/.test(content)) layers.push("Autenticação e autorização");
-  if(has(["client","integration","external","gateway","microsoft","learn"]) || /requests\.|httpx\.|urlopen|axios/.test(content)) layers.push("Integrações externas");
-  if(has(["schema","schemas","dto","models","model","types","interfaces"]) || /BaseModel|z\.object/.test(content) || ext===".prisma") layers.push("Modelos e schemas");
+  if(has(["api","routes","router","controllers","controller"]) || /from fastapi|from flask|from ["']express["']|from ["']fastify["']|@Controller\s*\(|@RestController|\[ApiController\]|ControllerBase|MapGet|MapPost/.test(content) || (ext===".py"&&has(["main"]))) layers.push("API e rotas");
+  if(has(["service","services","domain","usecase","assistant","retrieval","knowledge","embeddings","uploads"])||lower.includes("service.")||/@Service\b/.test(content)) layers.push("Serviços e regras de negócio");
+  if(has(["database","repository","models","model","entities","entity","storage","db","prisma"]) || /sqlalchemy|sqlite3|pymongo|redis|typeorm|mongoose|sequelize|PrismaClient|@Entity|DbContext|JpaRepository/.test(content)) layers.push("Persistência e banco de dados");
+  if(has(["auth","security","permission","guard","guards"]) || /HTTPBearer|OAuth2|login_required|jwt|passport|bcrypt|@UseGuards|@PreAuthorize|\[Authorize|SecurityFilterChain/.test(content)) layers.push("Autenticação e autorização");
+  if(has(["client","integration","external","gateway","microsoft","learn"]) || /requests\.|httpx\.|urlopen|axios|FeignClient|RestTemplate|WebClient|HttpClient/.test(content)) layers.push("Integrações externas");
+  if(has(["schema","schemas","dto","models","model","types","interfaces"]) || /BaseModel|z\.object|record\s+\w+(Request|Response|Dto)/.test(content) || ext===".prisma") layers.push("Modelos e schemas");
   if([".html",".htm",".css",".scss",".sass",".less",".jsx",".tsx",".vue"].includes(ext) || has(["streamlit","ui","frontend","templates","components","component","pages","page","views","view"]) || /import streamlit|from ["']react["']|from ["']vue["']|@angular|document\.|window\.|localStorage|sessionStorage/.test(content)) layers.push("Interface do usuário");
   if(parts.includes("tests")||parts.includes("test")||lower.includes(".spec.")||lower.includes(".test.")) layers.push("Testes");
-  if(/requirements|pyproject|dockerfile|package\.json|tsconfig|jsconfig|angular\.json|config/.test(lower)) layers.push("Configuração");
+  if(/requirements|pyproject|dockerfile|package\.json|tsconfig|jsconfig|angular\.json|pom\.xml|build\.gradle|\.csproj|appsettings|application\.(properties|ya?ml)|config/.test(lower)) layers.push("Configuração");
   return layers.length?layers:["Utilitários e suporte"];
 }
 
@@ -713,10 +719,10 @@ function extract(files, source){
       variables:variables.slice(0,100),media,keyframes,imports,features,file:file.path,line:1
     });
   }
-  function addEndpoint(method,path,handler,framework,file,line){
+  function addEndpoint(method,path,handler,framework,file,line,extra={}){
     const normalized=joinPaths("",path).replace(/:([A-Za-z_$][\w$]*)/g,"{$1}").replace(/\[(\.\.\.)?([^\]]+)\]/g,"{$2}");
     const parameters=[...path.matchAll(/:([A-Za-z_$][\w$]*)|\{([^}]+)\}|\[([^\]]+)\]/g)].map(match=>({name:(match[1]||match[2]||match[3]||"").replace(/^\.\.\./,""),type:"string",required:true})).filter(item=>item.name);
-    endpoints.push({method:method.toUpperCase(),path:normalized,handler,framework,status:"",response:"",parameters,file:file.path,line});
+    endpoints.push({method:method.toUpperCase(),path:normalized,handler,framework,status:extra.status||"",response:extra.response||"",parameters:extra.parameters?.length?extra.parameters:parameters,file:file.path,line});
     frameworks.add(framework);
   }
   function extractScript(file,content=file.content,offset=0){
@@ -824,7 +830,7 @@ function extract(files, source){
   }
   function extractPackage(file){
     try{
-      const data=JSON.parse(file.content);
+      const data=JSON.parse(file.content.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,""));
       ["dependencies","devDependencies","peerDependencies"].forEach(section=>{
         Object.keys(data[section]||{}).forEach(pkg=>{
           dependencies.add(pkg);
@@ -839,6 +845,205 @@ function extract(files, source){
     for(const match of file.content.matchAll(/\bmodel\s+(\w+)\s*\{([^{}]*)\}/gs)){
       tables.push({name:match[1],file:file.path,line:lineOf(file.content,match.index)});
     }
+  }
+
+  const code={classes:[]};
+  function splitTopLevel(value){
+    const parts=[]; let start=0,depth=0,quote="",escaped=false;
+    for(let i=0;i<value.length;i++){
+      const char=value[i];
+      if(quote){ if(escaped)escaped=false; else if(char==="\\")escaped=true; else if(char===quote)quote=""; continue; }
+      if(char==='"'||char==="'"){quote=char;continue;}
+      if("([{<".includes(char))depth++;
+      else if(")]}>".includes(char))depth=Math.max(0,depth-1);
+      else if(char===","&&depth===0){parts.push(value.slice(start,i).trim());start=i+1;}
+    }
+    const tail=value.slice(start).trim(); if(tail)parts.push(tail);
+    return parts.filter(Boolean);
+  }
+  function balancedText(content,opening,left="(",right=")"){
+    if(opening<0)return["",opening];
+    let depth=0,quote="",escaped=false;
+    for(let i=opening;i<content.length;i++){
+      const char=content[i];
+      if(quote){ if(escaped)escaped=false; else if(char==="\\")escaped=true; else if(char===quote)quote=""; continue; }
+      if(char==='"'||char==="'"){quote=char;continue;}
+      if(char===left)depth++;
+      else if(char===right){depth--;if(depth===0)return[content.slice(opening+1,i),i];}
+    }
+    return[content.slice(opening+1),content.length-1];
+  }
+  function firstString(value){ return (String(value||"").match(/"([^"]*)"/)||[])[1]||""; }
+  function annotationArg(value,...names){
+    for(const name of names){ const match=String(value||"").match(new RegExp("\\b"+name+"\\s*=\\s*\"([^\"]*)\"")); if(match)return match[1]; }
+    return firstString(value);
+  }
+  function cleanType(value){
+    return String(value||"").replace(/@\w+(?:\((?:[^()]|\([^()]*\))*\))?\s*/g,"")
+      .replace(/\b(public|private|protected|internal|static|final|async|virtual|override|abstract|sealed|readonly|required)\b/g,"")
+      .replace(/\s+/g," ").trim().replace(/[,;]$/,"");
+  }
+  function baseType(value){
+    let type=cleanType(value).replace(/\?$/,"");
+    while(type.includes("<")&&type.endsWith(">")){
+      const outer=type.split("<")[0].split(".").pop();
+      if(!["ResponseEntity","ActionResult","Task","ValueTask","Optional","List","IEnumerable","ICollection","IList","Collection"].includes(outer))break;
+      type=splitTopLevel(type.slice(type.indexOf("<")+1,-1))[0]||type;
+    }
+    return type.split(".").pop().trim();
+  }
+  function javaParams(raw){
+    const locations={PathVariable:"path",RequestParam:"query",RequestBody:"body",RequestHeader:"header",CookieValue:"cookie"};
+    return splitTopLevel(raw).map(part=>{
+      const annotations=[...part.matchAll(/@(\w+)(?:\(([^)]*)\))?/g)];
+      const cleaned=part.replace(/@\w+(?:\((?:[^()]|\([^()]*\))*\))?\s*/g,"").replace(/\bfinal\s+/,"").trim();
+      const match=cleaned.match(/^(.+?)\s+([A-Za-z_]\w*)$/s); if(!match)return null;
+      let name=match[2],location="",required=!match[1].startsWith("Optional<");
+      annotations.forEach(item=>{
+        if(locations[item[1]]){location=locations[item[1]];name=annotationArg(item[2]||"","value","name")||name;if(/required\s*=\s*false|defaultValue\s*=/.test(item[2]||""))required=false;}
+      });
+      return{name,type:cleanType(match[1]),required,location};
+    }).filter(Boolean);
+  }
+  function csharpParams(raw){
+    const locations={FromRoute:"path",FromQuery:"query",FromBody:"body",FromHeader:"header",FromForm:"form",FromServices:"service"};
+    return splitTopLevel(raw).map(part=>{
+      const attributes=[...part.matchAll(/\[(\w+)(?:\(([^)]*)\))?\]/g)];
+      let cleaned=part.replace(/\[(?:[^\[\]"]|"[^"]*")+\]\s*/g,"").trim();
+      let hasDefault=false;
+      if(cleaned.includes("=")){cleaned=cleaned.split("=")[0].trim();hasDefault=true;}
+      const match=cleaned.match(/^(.+?)\s+([A-Za-z_]\w*)$/s); if(!match)return null;
+      const type=cleanType(match[1]); if(["CancellationToken","HttpContext"].includes(type))return null;
+      let name=match[2],location="",required=!hasDefault&&!type.endsWith("?");
+      attributes.forEach(item=>{ if(locations[item[1]]){location=locations[item[1]];name=firstString(item[2]||"")||name;} if(item[1]==="Required")required=true; });
+      return{name,type,required,location};
+    }).filter(Boolean);
+  }
+  function javaFields(body){
+    const fields=[];
+    for(const match of body.matchAll(/((?:@\w+(?:\((?:[^()]|\([^()]*\))*\))?\s*)*)(?:public|private|protected)\s+(?:static\s+|final\s+|volatile\s+|transient\s+)*([A-Z][\w.]*(?:\s*<[^;{}=]+>)?(?:\[\])?|int|long|double|float|boolean|char|byte|short)\s+([A-Za-z_]\w*)\s*(?:=[^;]*)?;/gs)){
+      const column=(match[1]||"").match(/@Column\s*\(([^)]*)\)/);
+      fields.push({name:column?annotationArg(column[1],"name")||match[3]:match[3],type:cleanType(match[2]),required:/@(NotNull|NotBlank|NotEmpty|NonNull|Id)\b/.test(match[1]||"")});
+    }
+    return fields;
+  }
+  function csharpFields(body){
+    const fields=[];
+    for(const match of body.matchAll(/((?:\[(?:[^\[\]"]|"[^"]*")+\]\s*)*)public\s+(?:required\s+|virtual\s+|override\s+|sealed\s+|static\s+|readonly\s+)*([A-Z][\w.]*(?:\s*<[^;{}=]+>)?\??|int|long|double|float|decimal|bool|char|byte|short|string|DateTime|Guid)\s+([A-Za-z_]\w*)\s*(?:\{\s*get;\s*(?:set;|init;)?\s*\}|=>|=[^;]*;|;)/gs)){
+      const column=(match[1]||"").match(/\[Column\s*\(\s*"([^"]+)"/);
+      fields.push({name:column?column[1]:match[3],type:cleanType(match[2]),required:/\[(Required|Key)\b/.test(match[1]||"")||!match[2].endsWith("?")});
+    }
+    return fields;
+  }
+  function extractJava(file){
+    const content=file.content.replace(/\/\*[\s\S]*?\*\//g,match=>match.replace(/[^\n]/g," "));
+    const imports=[...content.matchAll(/^\s*import\s+(?:static\s+)?([\w.]+);/gm)].map(match=>match[1]);
+    const importText=imports.join("\n");
+    const pkg=(content.match(/^\s*package\s+([\w.]+);/m)||[])[1]||"";
+    if(importText.includes("org.springframework")||content.includes("@SpringBootApplication"))frameworks.add(content.includes("SpringBoot")||importText.includes("springframework.boot")?"Spring Boot":"Spring");
+    if(importText.includes("org.springframework.web")||/@(RestController|Controller|GetMapping|PostMapping)\b/.test(content))frameworks.add("Spring MVC");
+    if(importText.includes("org.springframework.data")||content.includes("JpaRepository"))frameworks.add("Spring Data JPA");
+    if(importText.includes("org.springframework.security")||content.includes("SecurityFilterChain"))frameworks.add("Spring Security");
+    if(importText.includes("jakarta.ws.rs")||importText.includes("javax.ws.rs"))frameworks.add("JAX-RS");
+    let classPrefix="";
+    const classPattern=/((?:@\w+(?:\((?:[^()]|\([^()]*\))*\))?\s*)*)(?:public\s+|private\s+|protected\s+)?(?:abstract\s+|final\s+|sealed\s+)?(class|interface|record|enum)\s+([A-Za-z_]\w*)(\s*\((?:[^()]|\([^()]*\))*\))?([^{;]*)\{/gs;
+    for(const match of content.matchAll(classPattern)){
+      const annotations=match[1]||"",kind=match[2],name=match[3],tail=match[5]||"";
+      const body=balancedText(content,match.index+match[0].length-1,"{","}")[0];
+      let fields=javaFields(body);
+      if(kind==="record"&&match[4])fields=javaParams(match[4].trim().slice(1,-1)).map(item=>({name:item.name,type:item.type,required:true}));
+      const role=/@(RestController|Controller)\b/.test(annotations)?"Controller":annotations.includes("@Service")?"Service":annotations.includes("@Repository")||tail.includes("Repository")?"Repository":annotations.includes("@Entity")?"Entity":/(DTO|Dto|Request|Response|Payload)$/.test(name)||kind==="record"?"DTO":kind[0].toUpperCase()+kind.slice(1);
+      const methods=[...new Set([...body.matchAll(/\b(?:public|protected)\s+(?:static\s+|final\s+|synchronized\s+)*[\w.<>\[\], ?]+\s+([A-Za-z_]\w*)\s*\(/g)].map(item=>item[1]))];
+      code.classes.push({name,language:"Java",kind:role,namespace:pkg,fields,methods:methods.slice(0,40),file:file.path,line:lineOf(content,match.index)});
+      if(role==="DTO"&&fields.length)schemas.push({name,kind:kind==="record"?"Java record":"Java DTO",fields,file:file.path,line:lineOf(content,match.index)});
+      if(annotations.includes("@Entity")||annotations.includes("@Table")){
+        const table=annotations.match(/@Table\s*\(([^)]*)\)/);
+        tables.push({name:table?annotationArg(table[1],"name")||name:name,model:name,columns:fields,file:file.path,line:lineOf(content,match.index)});
+      }
+      const repository=tail.match(/(?:JpaRepository|CrudRepository|PagingAndSortingRepository)\s*<\s*([\w.]+)/);
+      if(repository)tables.push({name:repository[1].split(".").pop(),model:repository[1].split(".").pop(),columns:[],file:file.path,line:lineOf(content,match.index)});
+      const prefix=annotations.match(/@(RequestMapping|Path)\s*\(([^)]*)\)/);
+      if(prefix)classPrefix=annotationArg(prefix[2],"value","path");
+    }
+    const endpointPattern=/@(GetMapping|PostMapping|PutMapping|PatchMapping|DeleteMapping|RequestMapping|GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)(?:\s*\(((?:[^()]|\([^()]*\))*)\))?((?:\s*@\w+(?:\((?:[^()]|\([^()]*\))*\))?)*)\s*(?:public|private|protected)\s+(?:static\s+|final\s+|synchronized\s+)*([\w.<>\[\], ?]+?)\s+([A-Za-z_]\w*)\s*\(/gs;
+    const statuses={OK:200,CREATED:201,ACCEPTED:202,NO_CONTENT:204,BAD_REQUEST:400,UNAUTHORIZED:401,FORBIDDEN:403,NOT_FOUND:404,CONFLICT:409,UNPROCESSABLE_ENTITY:422,INTERNAL_SERVER_ERROR:500};
+    for(const match of content.matchAll(endpointPattern)){
+      const annotation=match[1],args=match[2]||"";
+      let methods=annotation.endsWith("Mapping")&&annotation!=="RequestMapping"?[annotation.slice(0,-7).toUpperCase()]:annotation==="RequestMapping"?([...args.matchAll(/RequestMethod\.(\w+)/g)].map(item=>item[1]).length?[...args.matchAll(/RequestMethod\.(\w+)/g)].map(item=>item[1]):["GET"]):[annotation];
+      let path=annotationArg(args,"value","path");
+      if(annotation===annotation.toUpperCase()){const pathMatch=(match[3]||"").match(/@Path\s*\(\s*"([^"]*)"\s*\)/);path=pathMatch?pathMatch[1]:"";}
+      const paramsRaw=balancedText(content,match.index+match[0].length-1)[0];
+      const statusMatch=(match[3]||"").match(/@ResponseStatus\s*\(\s*(?:HttpStatus\.)?(\w+)/);
+      methods.forEach(method=>addEndpoint(method,joinPaths(classPrefix,path),match[5],annotation===annotation.toUpperCase()?"JAX-RS":"Spring MVC",file,lineOf(content,match.index),{status:statusMatch?statuses[statusMatch[1]]||"":"",response:baseType(match[4]),parameters:javaParams(paramsRaw)}));
+    }
+    for(const match of content.matchAll(/@(PreAuthorize|PostAuthorize|Secured|RolesAllowed)\s*\(([^)]*)\)|\b(SecurityFilterChain|HttpSecurity|oauth2ResourceServer|oauth2Login|httpBasic|formLogin|JwtDecoder|JwtEncoder)\b/g))auth.push({mechanism:match[1]||match[3],detail:"Segurança Java",file:file.path,line:lineOf(content,match.index)});
+    for(const match of content.matchAll(/@FeignClient\s*\(([^)]*)\)/g)){const url=annotationArg(match[1],"url");addExternal(hostOf(url)||"FeignClient","FeignClient",url,file,lineOf(content,match.index));frameworks.add("Spring Cloud OpenFeign");}
+    for(const match of content.matchAll(/\b(?:restTemplate|webClient|httpClient)\.\w+\s*\(\s*"([^"]+)"/g))addExternal(hostOf(match[1]),"chamada HTTP Java",match[1],file,lineOf(content,match.index));
+    for(const match of content.matchAll(/System\.getenv\s*\(\s*"([A-Z][A-Z0-9_]*)"|@Value\s*\(\s*"\$\{([^}:]+)/g))env.push({name:match[1]||match[2],file:file.path,line:lineOf(content,match.index)});
+    for(const match of content.matchAll(/throw\s+new\s+([\w.]+)\s*\(/g))errors.push({kind:match[1].split(".").pop(),status:"",detail:"Exceção lançada explicitamente",file:file.path,line:lineOf(content,match.index)});
+    for(const match of content.matchAll(/@ExceptionHandler\b|\bcatch\s*\(\s*([\w.]+)/g))errors.push({kind:match[1]?match[1].split(".").pop():"ExceptionHandler",status:"",detail:"Tratamento de exceção",file:file.path,line:lineOf(content,match.index)});
+  }
+  function extractCSharp(file){
+    const content=file.content.replace(/\/\*[\s\S]*?\*\//g,match=>match.replace(/[^\n]/g," "));
+    const usings=[...content.matchAll(/^\s*using\s+(?:static\s+)?([\w.]+);/gm)].map(match=>match[1]);
+    const usingText=usings.join("\n");
+    const namespace=(content.match(/^\s*namespace\s+([\w.]+)\s*[;{]/m)||[])[1]||"";
+    if(usingText.includes("Microsoft.AspNetCore")||/\b(WebApplication|ControllerBase|ApiController|MapGet|MapPost)\b/.test(content))frameworks.add("ASP.NET Core");
+    if(usingText.includes("Microsoft.EntityFrameworkCore")||content.includes("DbContext"))frameworks.add("Entity Framework Core");
+    if(usingText.includes("Microsoft.AspNetCore.Identity")||content.includes("AddIdentity"))frameworks.add("ASP.NET Core Identity");
+    if(usingText.includes("Microsoft.AspNetCore.Components")||content.includes("ComponentBase"))frameworks.add("Blazor");
+    let classPrefix="",controllerName="";
+    const classPattern=/((?:\[(?:[^\[\]"]|"[^"]*")+\]\s*)*)(?:public|private|protected|internal)\s+(?:abstract\s+|sealed\s+|static\s+|partial\s+)*(class|record|interface|struct|enum)\s+([A-Za-z_]\w*)(\s*\((?:[^()]|\([^()]*\))*\))?([^{;]*)(?:\{|;)/gs;
+    for(const match of content.matchAll(classPattern)){
+      const attributes=match[1]||"",kind=match[2],name=match[3],tail=match[5]||"";
+      const opening=content.indexOf("{",match.index);
+      const body=opening>=0&&opening<match.index+match[0].length?balancedText(content,opening,"{","}")[0]:"";
+      let fields=csharpFields(body);
+      if(kind==="record"&&match[4])fields=csharpParams(match[4].trim().slice(1,-1)).map(item=>({name:item.name,type:item.type,required:item.required}));
+      const role=attributes.includes("[ApiController]")||tail.includes("ControllerBase")||name.endsWith("Controller")?"Controller":tail.includes("DbContext")?"DbContext":name.endsWith("Service")?"Service":name.endsWith("Repository")?"Repository":attributes.includes("[Table")?"Entity":/(DTO|Dto|Request|Response|Payload)$/.test(name)||kind==="record"?"DTO":kind[0].toUpperCase()+kind.slice(1);
+      const methods=[...new Set([...body.matchAll(/\bpublic\s+(?:async\s+|static\s+|virtual\s+|override\s+)*[\w.<>\[\], ?]+\s+([A-Za-z_]\w*)\s*\(/g)].map(item=>item[1]))];
+      code.classes.push({name,language:"C#",kind:role,namespace,fields,methods:methods.slice(0,40),file:file.path,line:lineOf(content,match.index)});
+      if(role==="DTO"&&fields.length)schemas.push({name,kind:kind==="record"?"C# record":"C# DTO",fields,file:file.path,line:lineOf(content,match.index)});
+      if(attributes.includes("[Table")){
+        const table=attributes.match(/\[Table\s*\(\s*"([^"]+)"/);
+        tables.push({name:table?table[1]:name,model:name,columns:fields,file:file.path,line:lineOf(content,match.index)});
+      }
+      for(const dbset of body.matchAll(/DbSet\s*<\s*([\w.]+)\s*>\s+(\w+)/g))tables.push({name:dbset[2],model:dbset[1].split(".").pop(),columns:[],file:file.path,line:lineOf(content,match.index+dbset.index)});
+      const route=attributes.match(/\[Route\s*\(\s*"([^"]*)"/);
+      if(route){classPrefix=route[1];controllerName=name.replace(/Controller$/,"");}
+    }
+    const endpointPattern=/\[(HttpGet|HttpPost|HttpPut|HttpPatch|HttpDelete|HttpHead|HttpOptions)(?:\s*\(\s*"([^"]*)"[^)]*\))?\s*\]((?:\s*\[(?:[^\[\]"]|"[^"]*")+\])*)\s*public\s+(?:async\s+|virtual\s+|override\s+)*([\w.<>\[\], ?]+?)\s+([A-Za-z_]\w*)\s*\(/gs;
+    for(const match of content.matchAll(endpointPattern)){
+      const method=match[1].slice(4).toUpperCase();
+      const path=(match[2]||"").replace("[controller]",controllerName).replace("[action]",match[5]);
+      const prefix=classPrefix.replace("[controller]",controllerName).replace("[action]",match[5]);
+      const paramsRaw=balancedText(content,match.index+match[0].length-1)[0];
+      const statusMatch=(match[3]||"").match(/ProducesResponseType\s*\((?:typeof\([^)]*\)\s*,\s*)?(\d{3})/);
+      addEndpoint(method,joinPaths(prefix,path),match[5],"ASP.NET Core",file,lineOf(content,match.index),{status:statusMatch?statusMatch[1]:"",response:baseType(match[4]),parameters:csharpParams(paramsRaw)});
+    }
+    const groupPrefixes={};
+    for(const match of content.matchAll(/\b(?:var\s+)?(\w+)\s*=\s*\w+\.MapGroup\s*\(\s*"([^"]*)"/g))groupPrefixes[match[1]]=match[2];
+    for(const match of content.matchAll(/\b(\w+)(?:\.MapGroup\s*\(\s*"([^"]*)"\s*\))?\.Map(Get|Post|Put|Patch|Delete)\s*\(\s*"([^"]*)"(?:\s*,\s*(?:async\s*)?\(([^)]*)\)\s*=>)?/g))addEndpoint(match[3],joinPaths(match[2]||groupPrefixes[match[1]]||"",match[4]),"Map"+match[3],"ASP.NET Core Minimal APIs",file,lineOf(content,match.index),{parameters:csharpParams(match[5]||"")});
+    for(const match of content.matchAll(/\[(Authorize|AllowAnonymous)(?:\(([^)]*)\))?\]|\b(AddAuthentication|AddAuthorization|AddJwtBearer|AddIdentity|UseAuthentication|UseAuthorization|JwtSecurityToken|TokenValidationParameters)\b/g))auth.push({mechanism:match[1]||match[3],detail:"Segurança C#",file:file.path,line:lineOf(content,match.index)});
+    for(const match of content.matchAll(/\b(?:_httpClient|httpClient|client)\.(?:Get|Post|Put|Patch|Delete)Async\s*\(\s*"([^"]+)"/g))addExternal(hostOf(match[1])||"HttpClient","HttpClient",match[1],file,lineOf(content,match.index));
+    for(const match of content.matchAll(/Environment\.GetEnvironmentVariable\s*\(\s*"([A-Z][A-Z0-9_]*)"|(?:Configuration|configuration|config)\s*(?:\[\s*"([^"]+)"\]|\.GetValue<[^>]+>\s*\(\s*"([^"]+)")/g))env.push({name:match[1]||match[2]||match[3],file:file.path,line:lineOf(content,match.index)});
+    for(const match of content.matchAll(/throw\s+new\s+([\w.]+)\s*\(/g))errors.push({kind:match[1].split(".").pop(),status:"",detail:"Exceção lançada explicitamente",file:file.path,line:lineOf(content,match.index)});
+    for(const match of content.matchAll(/\bcatch\s*\(\s*([\w.]+)/g))errors.push({kind:match[1].split(".").pop(),status:"",detail:"Tratamento de exceção",file:file.path,line:lineOf(content,match.index)});
+    for(const match of content.matchAll(/\b(?:Results\.Problem|Problem)\s*\(([^)]*)\)/g)){const status=(match[1].match(/statusCode\s*:\s*(\d{3})/)||[])[1]||"";errors.push({kind:"ProblemDetails",status,detail:"Resposta de erro padronizada",file:file.path,line:lineOf(content,match.index)});}
+  }
+  function extractEnterpriseConfig(file){
+    const name=file.path.split("/").pop();
+    if(name==="pom.xml")for(const match of file.content.matchAll(/<artifactId>\s*([^<]+?)\s*<\/artifactId>/g))dependencies.add(match[1].trim());
+    else if(name.startsWith("build.gradle"))for(const match of file.content.matchAll(/\b(?:implementation|api|compileOnly|runtimeOnly|testImplementation|annotationProcessor)\s*\(?\s*['"]([^'"]+)['"]/g))dependencies.add(match[1].includes(":")?match[1].split(":")[1]:match[1]);
+    else if(name.endsWith(".csproj"))for(const match of file.content.matchAll(/<(?:PackageReference|FrameworkReference)\s+Include="([^"]+)"/g))dependencies.add(match[1]);
+    else if(name.startsWith("appsettings")){
+      try{const data=JSON.parse(file.content.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,""));Object.keys(data||{}).forEach(key=>env.push({name:key,file:file.path,line:1}));Object.keys(data?.ConnectionStrings||{}).forEach(key=>env.push({name:"ConnectionStrings:"+key,file:file.path,line:1}));}
+      catch{warnings.push(`Configuração JSON analisada parcialmente: ${file.path}.`);}
+    }else if(name.startsWith("application.")){
+      for(const match of file.content.matchAll(/^\s*([A-Za-z][\w.-]*)\s*[:=]/gm))env.push({name:match[1],file:file.path,line:lineOf(file.content,match.index)});
+    }
+    const deps=[...dependencies].join(" ").toLowerCase();
+    [["spring-boot","Spring Boot"],["spring-web","Spring MVC"],["spring-data-jpa","Spring Data JPA"],["spring-security","Spring Security"],["hibernate","Hibernate"],["microsoft.aspnetcore","ASP.NET Core"],["microsoft.entityframeworkcore","Entity Framework Core"]].forEach(([token,framework])=>{if(deps.includes(token))frameworks.add(framework);});
   }
 
 
@@ -864,6 +1069,9 @@ function extract(files, source){
       frameworks.add("Vue");
       continue;
     }
+    if(ext===".java"){ extractJava(file); continue; }
+    if(ext===".cs"){ extractCSharp(file); continue; }
+    if(["pom.xml","build.gradle","build.gradle.kts","appsettings.json","appsettings.Development.json","application.properties","application.yml","application.yaml"].includes(file.path.split("/").pop())||ext===".csproj"){ extractEnterpriseConfig(file); continue; }
     if(ext===".prisma"){ extractPrisma(file); continue; }
     if(file.path.endsWith("package.json")){ extractPackage(file); continue; }
     if(!file.path.endsWith(".py")) continue;
@@ -937,7 +1145,7 @@ function extract(files, source){
   return {
     source,files:files.length,languages,frameworks:[...frameworks].sort(),dependencies:[...dependencies].sort(),
     endpoints:unique(endpoints,item=>`${item.method} ${item.path} ${item.handler}`),
-    schemas:unique(schemas,item=>`${item.name} ${item.kind}`),tables:unique(tables,item=>item.name),
+    schemas:unique(schemas,item=>`${item.name} ${item.kind}`),tables:unique(tables,item=>`${item.name} ${item.model||""}`),
     auth:unique(auth,item=>item.mechanism),external:unique(external,item=>`${item.service} ${item.operation}`),
     env:unique(env,item=>item.name),errors:unique(errors,item=>`${item.kind} ${item.status} ${item.detail}`),
     layers:[...layers.entries()].map(([name,paths])=>({name,files:[...new Set(paths)]})).sort((a,b)=>a.name.localeCompare(b.name)),
@@ -948,6 +1156,7 @@ function extract(files, source){
       interactions:unique(web.interactions,item=>`${item.kind} ${item.event} ${item.selector}`),
       storage:unique(web.storage,item=>`${item.storage} ${item.operation} ${item.key}`)
     },
+    code:{classes:unique(code.classes,item=>`${item.name} ${item.language} ${item.kind}`)},
     warnings
   };
 }
@@ -963,7 +1172,8 @@ function markdown(analysis){
     `- Linguagens: ${Object.entries(analysis.languages||{}).map(([name,count])=>`${name} (${count})`).join(", ") || "não identificadas"}`,
     `- Frameworks: ${analysis.frameworks.join(", ") || "não identificados"}`,
     `- Endpoints: ${analysis.endpoints.length}`,
-    `- Páginas/componentes: ${analysis.web.pages.length}/${analysis.web.components.length}`,"",
+    `- Páginas/componentes: ${analysis.web.pages.length}/${analysis.web.components.length}`,
+    `- Classes/tipos Java e C#: ${analysis.code?.classes?.length||0}`,"",
     "## Endpoints",""
   ];
   if(analysis.endpoints.length){
@@ -992,6 +1202,22 @@ function markdown(analysis){
     lines.push("",`Evidência: \`${schema.file}:${schema.line}\`.`,"");
   }); else lines.push("Nenhum schema ou modelo de entrada/saída foi identificado.","");
 
+
+  const codeClasses=analysis.code?.classes||[];
+  lines.push("## Código Java e C#","");
+  if(codeClasses.length){
+    lines.push("| Tipo | Linguagem | Papel | Campos | Métodos | Evidência |","|---|---|---|---:|---:|---|");
+    codeClasses.slice(0,100).forEach(item=>lines.push(`| \`${item.name}\` | ${item.language} | ${item.kind} | ${item.fields.length} | ${item.methods.length} | \`${item.file}:${item.line}\` |`));
+    lines.push("");
+    codeClasses.slice(0,40).forEach(item=>{
+      const details=[];
+      if(item.namespace)details.push(`pacote/namespace \`${item.namespace}\``);
+      if(item.fields.length)details.push("campos: "+item.fields.slice(0,20).map(field=>`\`${field.name}\` (${field.type})`).join(", "));
+      if(item.methods.length)details.push("métodos: "+item.methods.slice(0,20).map(method=>`\`${method}\``).join(", "));
+      if(details.length)lines.push(`- \`${item.name}\` — ${details.join("; ")}.`);
+    });
+    lines.push("");
+  }else lines.push("Nenhuma classe ou tipo Java/C# foi identificado.","");
 
   const web=analysis.web||{pages:[],styles:[],components:[],apiCalls:[],interactions:[],storage:[]};
   lines.push("## Interface web (HTML, CSS, JavaScript e TypeScript)","");
@@ -1077,7 +1303,13 @@ function markdown(analysis){
 function openapi(analysis){
   const paths={}, schemas={};
   analysis.schemas.forEach(schema=>{
-    schemas[schema.name]={type:"object",properties:Object.fromEntries(schema.fields.map(field=>[field.name,{type:["int","integer"].includes(field.type)?"integer":["bool","boolean"].includes(field.type)?"boolean":field.type==="number"?"number":field.type.endsWith("[]")?"array":"string"}]))};
+    let key=schema.name;
+    if(schemas[key])key=`${schema.name}_${schema.kind.replace(/[^A-Za-z0-9]+/g,"_")}`;
+    schemas[key]={type:"object",properties:Object.fromEntries(schema.fields.map(field=>{
+      const base=field.type.toLowerCase().replace(/\?$/,"").split(".").pop();
+      const type=["int","integer","long","short","byte"].includes(base)?"integer":["bool","boolean"].includes(base)?"boolean":["number","float","double","decimal"].includes(base)?"number":field.type.endsWith("[]")||/^(list|ienumerable|icollection|ilist|collection)</i.test(field.type)?"array":"string";
+      return[field.name,{type}];
+    }))};
   });
   analysis.endpoints.forEach(endpoint=>{
     paths[endpoint.path] ||= {};
@@ -1142,16 +1374,16 @@ async function fetchJson(url){
   return response.json();
 }
 function relevant(path){
-  if(/(^|\/)(\.git|\.venv|venv|__pycache__|node_modules|dist|build|\.next|\.nuxt|\.angular|coverage|out)(\/|$)/.test(path)) return false;
+  if(/(^|\/)(\.git|\.venv|venv|__pycache__|node_modules|dist|build|\.next|\.nuxt|\.angular|coverage|out|target|bin|obj|\.gradle)(\/|$)/.test(path)) return false;
   if(/\.(min\.js|min\.css|map)$/.test(path)) return false;
-  return /\.(py|html|htm|css|scss|sass|less|js|mjs|cjs|jsx|ts|tsx|mts|cts|vue|prisma)$/.test(path)
-    || /(^|\/)(requirements[^/]*\.txt|pyproject\.toml|Dockerfile|README\.md|\.env\.example|package\.json|tsconfig\.json|jsconfig\.json|angular\.json|vite\.config\.[jt]s|next\.config\.(js|mjs|ts)|tailwind\.config\.[jt]s)$/.test(path);
+  return /\.(py|java|cs|html|htm|css|scss|sass|less|js|mjs|cjs|jsx|ts|tsx|mts|cts|vue|prisma|csproj)$/.test(path)
+    || /(^|\/)(requirements[^/]*\.txt|pyproject\.toml|Dockerfile|README\.md|\.env\.example|package\.json|tsconfig\.json|jsconfig\.json|angular\.json|pom\.xml|build\.gradle(?:\.kts)?|appsettings(?:\.[^.]+)?\.json|application\.(?:properties|ya?ml)|vite\.config\.[jt]s|next\.config\.(js|mjs|ts)|tailwind\.config\.[jt]s)$/.test(path);
 }
 function balancedCandidates(candidates,limit){
   const groups={};
   candidates.forEach(item=>{const language=languageFor(item.path);(groups[language]??=[]).push(item);});
   Object.values(groups).forEach(items=>items.sort((a,b)=>a.path.split("/").length-b.path.split("/").length||a.path.localeCompare(b.path)));
-  const order=["Configuração","Python","HTML","CSS","JavaScript","TypeScript","Vue","Prisma","Outro"];
+  const order=["Configuração","Python","Java","C#","HTML","CSS","JavaScript","TypeScript","Vue","Prisma","Outro"];
   const selected=[];
   while(selected.length<limit){
     let progressed=false;
@@ -1175,7 +1407,7 @@ async function analyzeGitHub(){
     const tree=await fetchJson(`https://api.github.com/repos/${owner}/${repo}/git/trees/${commit.sha}?recursive=1`);
     const allCandidates=tree.tree.filter(item=>item.type==="blob"&&relevant(item.path)&&(item.size||0)<=250000);
     const candidates=balancedCandidates(allCandidates,100);
-    if(!candidates.length) throw new Error("Nenhum arquivo Python, HTML, CSS, JavaScript, TypeScript ou de configuração analisável foi encontrado.");
+    if(!candidates.length) throw new Error("Nenhum arquivo Python, Java, C#, HTML, CSS, JavaScript, TypeScript ou de configuração analisável foi encontrado.");
     status.textContent=`Lendo ${candidates.length} arquivos relevantes do commit ${commit.sha.slice(0,7)}…`;
     const files=[];
     for(const item of candidates){
@@ -1185,7 +1417,7 @@ async function analyzeGitHub(){
     const analysis=extract(files,{repository:repo,url:metadata.html_url,branch,commit:commit.sha});
     if(tree.truncated) analysis.warnings.push("A árvore do repositório foi truncada pelo GitHub; a análise pode ser parcial.");
     render(analysis);
-    status.textContent=`Análise concluída: ${analysis.endpoints.length} endpoints, ${analysis.web.pages.length} páginas, ${analysis.web.components.length} componentes, ${analysis.schemas.length} schemas e ${analysis.layers.length} camadas identificadas.`;
+    status.textContent=`Análise concluída: ${analysis.endpoints.length} endpoints, ${analysis.web.pages.length} páginas, ${analysis.web.components.length} componentes, ${analysis.schemas.length} schemas, ${analysis.code.classes.length} classes Java/C# e ${analysis.layers.length} camadas identificadas.`;
   }catch(error){
     status.className="status error";
     status.textContent=(error instanceof TypeError?"Não foi possível acessar a API do GitHub agora.":error.message)+" O exemplo local continua disponível abaixo.";

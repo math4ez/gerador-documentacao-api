@@ -41,13 +41,13 @@ def parse_repository_url(url: str) -> tuple[str, str, str | None]:
 
 
 def _balanced_candidates(candidates: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
-    """Intercala linguagens para o limite não esconder HTML/CSS/JS/TS."""
+    """Intercala linguagens para o limite não esconder stacks menores."""
     groups: dict[str, list[dict[str, Any]]] = {}
     for item in candidates:
         groups.setdefault(language_for_path(item["path"]), []).append(item)
     for items in groups.values():
         items.sort(key=lambda item: (item["path"].count("/"), item["path"]))
-    order = ["Configuração", "Python", "HTML", "CSS", "JavaScript", "TypeScript", "Vue", "Prisma", "Outro"]
+    order = ["Configuração", "Python", "Java", "C#", "HTML", "CSS", "JavaScript", "TypeScript", "Vue", "Prisma", "Outro"]
     selected: list[dict[str, Any]] = []
     while len(selected) < limit:
         progressed = False
@@ -141,7 +141,7 @@ class GitHubClient:
             files.append(SourceFile(path=path, content=content))
             total += size
         if not files:
-            raise RepositoryError("Nenhum arquivo Python, HTML, CSS, JavaScript, TypeScript ou de configuração analisável foi encontrado.")
+            raise RepositoryError("Nenhum arquivo Python, Java, C#, HTML, CSS, JavaScript, TypeScript ou de configuração analisável foi encontrado.")
         source = {
             "type": "github",
             "url": metadata.get("html_url") or f"https://github.com/{owner}/{repo}",

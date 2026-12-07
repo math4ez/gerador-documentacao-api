@@ -90,6 +90,10 @@ def language_for_path(path: str) -> str:
     name = PurePosixPath(path).name
     if suffix == ".py":
         return "Python"
+    if suffix == ".java":
+        return "Java"
+    if suffix == ".cs":
+        return "C#"
     if suffix in HTML_EXTENSIONS:
         return "HTML"
     if suffix in CSS_EXTENSIONS:
@@ -102,7 +106,7 @@ def language_for_path(path: str) -> str:
         return "Vue"
     if suffix == ".prisma":
         return "Prisma"
-    if name in WEB_CONFIG_NAMES or name in {"requirements.txt", "pyproject.toml", "Dockerfile", "README.md"}:
+    if name in WEB_CONFIG_NAMES or name in {"requirements.txt", "pyproject.toml", "Dockerfile", "README.md", "pom.xml", "build.gradle", "build.gradle.kts", "appsettings.json", "appsettings.Development.json", "gradle.properties", "settings.gradle", "settings.gradle.kts", "application.properties", "application.yml", "application.yaml"} or suffix == ".csproj":
         return "Configuração"
     return "Outro"
 

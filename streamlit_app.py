@@ -15,7 +15,7 @@ from app.service import analyze_repository
 st.set_page_config(page_title="Gerador de documentação de APIs", layout="wide")
 st.title("Gerador inteligente de documentação de APIs")
 st.write(
-    "Informe um repositório público do GitHub com Python, HTML, CSS, JavaScript ou TypeScript. O sistema extrai "
+    "Informe um repositório público do GitHub com Python, Java, C#, HTML, CSS, JavaScript ou TypeScript. O sistema extrai "
     "endpoints, schemas, banco, autenticação, integrações, erros e camadas, "
     "sempre com evidências de arquivo e linha."
 )

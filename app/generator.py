@@ -24,21 +24,44 @@ def _cell(value: Any) -> str:
 
 def _schema_type(type_name: str) -> dict[str, Any]:
     lower = type_name.lower()
-    if lower in {"int", "integer"}:
+    base = lower.rstrip("?").rsplit(".", 1)[-1]
+    if base in {"int", "integer", "long", "short", "byte"}:
         return {"type": "integer"}
-    if lower in {"float", "decimal", "number"}:
+    if base in {"float", "double", "decimal", "number"}:
         return {"type": "number"}
-    if lower in {"bool", "boolean"}:
+    if base in {"bool", "boolean"}:
         return {"type": "boolean"}
-    if lower.startswith(("list", "sequence", "array")) or lower.endswith("[]"):
+    if lower.startswith(("list", "sequence", "array", "ienumerable", "icollection", "ilist", "collection", "set")) or lower.endswith("[]"):
         return {"type": "array", "items": {}}
-    if lower.startswith(("dict", "mapping")):
+    if lower.startswith(("dict", "dictionary", "mapping", "map")):
         return {"type": "object"}
     return {"type": "string"}
 
 
 def generate_openapi(analysis: Analysis) -> dict[str, Any]:
     schema_names = {schema["name"] for schema in analysis.schemas}
+    schema_keys: dict[tuple[str, str], str] = {}
+    used_keys: set[str] = set()
+    for schema in analysis.schemas:
+        key = schema["name"]
+        if key in used_keys:
+            suffix = re.sub(r"[^A-Za-z0-9]+", "_", schema.get("kind", "schema")).strip("_")
+            key = f"{schema['name']}_{suffix}"
+        used_keys.add(key)
+        schema_keys[(schema["name"], schema.get("kind", ""))] = key
+
+    def schema_key(name: str, framework: str = "") -> str:
+        candidates = [schema for schema in analysis.schemas if schema["name"] == name]
+        if not candidates:
+            return name
+        preferred = None
+        if framework in {"Spring MVC", "JAX-RS"}:
+            preferred = next((item for item in candidates if item.get("kind", "").startswith("Java")), None)
+        elif framework.startswith("ASP.NET"):
+            preferred = next((item for item in candidates if item.get("kind", "").startswith("C#")), None)
+        chosen = preferred or candidates[0]
+        return schema_keys[(chosen["name"], chosen.get("kind", ""))]
+
     components: dict[str, Any] = {}
     for schema in analysis.schemas:
         properties = {
@@ -46,7 +69,7 @@ def generate_openapi(analysis: Analysis) -> dict[str, Any]:
             for field in schema.get("fields", [])
         }
         required = [field["name"] for field in schema.get("fields", []) if field.get("required")]
-        components[schema["name"]] = {
+        components[schema_keys[(schema["name"], schema.get("kind", ""))]] = {
             "type": "object",
             "properties": properties,
             **({"required": required} if required else {}),
@@ -68,22 +91,23 @@ def generate_openapi(analysis: Analysis) -> dict[str, Any]:
         path_names = set(re.findall(r"\{([^}:]+)", endpoint.path))
         for parameter in endpoint.parameters:
             type_name = parameter.get("type", "")
-            base_type = re.split(r"[\[| ]", type_name)[0]
-            if base_type in schema_names:
+            generic = re.search(r"<\s*([A-Za-z_]\w*)", type_name)
+            base_type = generic.group(1) if generic and type_name.split("<", 1)[0].rsplit(".", 1)[-1] in {"List", "IEnumerable", "ICollection", "IList", "Collection", "Optional"} else re.split(r"[\[| <]", type_name)[0].rsplit(".", 1)[-1]
+            if parameter.get("location") == "body" or base_type in schema_names:
                 operation["requestBody"] = {
                     "required": bool(parameter.get("required")),
                     "content": {
                         "application/json": {
-                            "schema": {"$ref": f"#/components/schemas/{base_type}"}
+                            "schema": {"$ref": f"#/components/schemas/{schema_key(base_type, endpoint.framework)}"}
                         }
                     },
                 }
                 continue
-            if base_type in {"Request", "Response", "Session", "Depends"}:
+            if base_type in {"Request", "Response", "Session", "Depends", "CancellationToken", "HttpContext"} or parameter.get("location") == "service":
                 continue
             parameters.append({
                 "name": parameter["name"],
-                "in": "path" if parameter["name"] in path_names else "query",
+                "in": parameter.get("location") if parameter.get("location") in {"path", "query", "header", "cookie"} else ("path" if parameter["name"] in path_names else "query"),
                 "required": True if parameter["name"] in path_names else bool(parameter.get("required")),
                 "schema": _schema_type(type_name),
             })
@@ -91,11 +115,12 @@ def generate_openapi(analysis: Analysis) -> dict[str, Any]:
             operation["parameters"] = parameters
         status = str(endpoint.status_code or 200)
         response: dict[str, Any] = {"description": "Resposta identificada no código"}
-        response_base = re.split(r"[\[| ]", endpoint.response_model or "")[0]
+        response_generic = re.search(r"<\s*([A-Za-z_]\w*)", endpoint.response_model or "")
+        response_base = response_generic.group(1) if response_generic else re.split(r"[\[| <]", endpoint.response_model or "")[0].rsplit(".", 1)[-1]
         if response_base in schema_names:
             response["content"] = {
                 "application/json": {
-                    "schema": {"$ref": f"#/components/schemas/{response_base}"}
+                    "schema": {"$ref": f"#/components/schemas/{schema_key(response_base, endpoint.framework)}"}
                 }
             }
         operation["responses"] = {status: response}
@@ -136,6 +161,9 @@ def _llm_summary(analysis: Analysis) -> str | None:
         "languages": getattr(analysis, "languages", {}),
         "web": {
             key: value[:30] for key, value in getattr(analysis, "web", {}).items()
+        },
+        "code": {
+            key: value[:40] for key, value in getattr(analysis, "code", {}).items()
         },
         "layers": analysis.layers,
         "database": analysis.database,
@@ -194,6 +222,7 @@ def generate_markdown(analysis: Analysis, *, use_llm: bool = False) -> str:
         f"- Endpoints identificados: {len(analysis.endpoints)}",
         f"- Schemas identificados: {len(analysis.schemas)}",
         f"- Páginas/componentes de interface: {len(getattr(analysis, 'web', {}).get('pages', []))}/{len(getattr(analysis, 'web', {}).get('components', []))}",
+        f"- Classes/tipos Java e C#: {len(getattr(analysis, 'code', {}).get('classes', []))}",
         "",
     ])
     llm_text = _llm_summary(analysis) if use_llm else None
@@ -254,6 +283,36 @@ def generate_markdown(analysis: Analysis, *, use_llm: bool = False) -> str:
     else:
         lines.extend(["Nenhum schema ou modelo de entrada/saída foi identificado.", ""])
 
+
+    code_classes = (getattr(analysis, "code", {}) or {}).get("classes") or []
+    lines.extend(["## Código Java e C#", ""])
+    if code_classes:
+        lines.extend([
+            "| Tipo | Linguagem | Papel | Campos | Métodos | Evidência |",
+            "|---|---|---|---:|---:|---|",
+        ])
+        for item in code_classes[:100]:
+            lines.append(
+                f"| `{_cell(item.get('name'))}` | {_cell(item.get('language'))} | "
+                f"{_cell(item.get('kind'))} | {len(item.get('fields') or [])} | "
+                f"{len(item.get('methods') or [])} | {_evidence(item.get('evidence'))} |"
+            )
+        lines.append("")
+        for item in code_classes[:40]:
+            details = []
+            if item.get("namespace"):
+                details.append(f"pacote/namespace `{item['namespace']}`")
+            if item.get("fields"):
+                details.append("campos: " + ", ".join(
+                    f"`{field.get('name')}` ({field.get('type')})" for field in item["fields"][:20]
+                ))
+            if item.get("methods"):
+                details.append("métodos: " + ", ".join(f"`{method}`" for method in item["methods"][:20]))
+            if details:
+                lines.append(f"- `{item.get('name')}` — " + "; ".join(details) + ".")
+        lines.append("")
+    else:
+        lines.extend(["Nenhuma classe ou tipo Java/C# foi identificado.", ""])
 
     web = getattr(analysis, "web", {}) or {}
     lines.extend(["## Interface web (HTML, CSS, JavaScript e TypeScript)", ""])
@@ -471,7 +530,7 @@ def generate_markdown(analysis: Analysis, *, use_llm: bool = False) -> str:
         (
             "A síntese inicial foi gerada por LLM somente a partir das evidências extraídas; os fatos estruturais vieram da análise estática."
             if llm_text else
-            "Nesta execução, a documentação foi gerada deterministicamente a partir da análise estática de Python, HTML, CSS, JavaScript e TypeScript, sem chamada a LLM."
+            "Nesta execução, a documentação foi gerada deterministicamente a partir da análise estática de Python, Java, C#, HTML, CSS, JavaScript e TypeScript, sem chamada a LLM."
         ),
         "",
     ])
@@ -486,6 +545,7 @@ def generate_markdown(analysis: Analysis, *, use_llm: bool = False) -> str:
         f"- Endpoints: {analysis.confidence.get('endpoints')}",
         f"- Schemas e modelos: {analysis.confidence.get('schemas_e_modelos')}",
         f"- Interface web: {analysis.confidence.get('interface_web')}",
+        f"- Código Java/C#: {analysis.confidence.get('codigo_java_csharp')}",
         f"- Camadas: {analysis.confidence.get('camadas')}",
         f"- Arquivos Python interpretados: {analysis.confidence.get('arquivos_python_interpretados')}",
         "",

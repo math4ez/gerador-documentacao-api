@@ -312,3 +312,7 @@ OpenAPI, Java, Spring, C#, ASP.NET Core, HTML, CSS, JavaScript e TypeScript.
 - Portfólio: https://math4ez.github.io/Portfolio-PRINCIPAL/
 - LinkedIn: https://www.linkedin.com/in/matheus-brasil-8a0528203
 - GitHub: https://github.com/math4ez
+
+## Licença
+
+© 2026 Matheus Brasil. Todos os direitos reservados. Este código é disponibilizado apenas para visualização no portfólio; não é permitido copiar, usar, modificar ou redistribuir sem autorização prévia.
